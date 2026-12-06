@@ -90,12 +90,13 @@ a moderator, an anonymous visitor, an attempt to raise one's own status, and a d
 ## Zero-cost setup (about 30 minutes)
 
 1. **Supabase** (free tier): create a project, then run the files in `supabase/migrations/` in order
-   (`0001` → `0005`) in the SQL editor.
+   (`0001` → `0006`) in the SQL editor.
 2. **Auth**: under Supabase → Authentication → Providers, enable **Google** using an OAuth client from Google Cloud Console.
    Turn the Email provider **off**.
    Add `https://YOUR-DOMAIN/auth/callback` to the redirect URLs.
-3. **Make yourself a moderator**: sign in once, then run this in SQL:
-   `insert into admins (user_id) select id from auth.users where email = 'you@example.org';`
+3. **Make yourself the first super admin**: sign in once, then run this in SQL (it's the only admin step that needs SQL):
+   `insert into admins (user_id, role) select id, 'super_admin' from auth.users where email = 'you@example.org';`
+   After that, manage everyone from **Admin → Admins** in the app.
 4. **Env vars**: copy `.env.example` to `.env.local` and fill it in. Put the same values in Vercel or Cloudflare.
 5. **Email relay** (optional): create a free Resend account, verify a sending domain, and set `RESEND_API_KEY`
    and `RELAY_FROM_EMAIL`. Without these, messages are saved and moderators can forward them.
@@ -127,7 +128,13 @@ only to verified members. Honour any request to remove a record: in SQL, run `de
 
 ## Notes
 
-- **Moderators** are members of the `admins` table. A moderator doesn't need an alumni profile.
+- **Admin levels**: there are two.
+  - **Super admin**: everything an admin can do, plus adding admins, removing them, and promoting them to super admin.
+  - **Admin**: approve or reject applications, suspend or reinstate members, change a member's role
+    (for example, to faculty), and remove posts and comments.
+
+  Admins can't suspend or change the role of another admin. There is always at least one super admin.
+  Every admin action, including auto-approvals, is recorded in an append-only audit log at **Admin → Audit log**.
 - **ORCID login**: Supabase has no built-in ORCID provider, so ORCID iDs are stored as a profile field and
   linked to orcid.org. Real ORCID OAuth could come later through a custom OIDC flow.
 - **Free-tier headroom**: Supabase free allows a 500 MB database and 50k monthly active users. That is far beyond a

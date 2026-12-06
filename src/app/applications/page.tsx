@@ -128,8 +128,7 @@ export default async function ApplicationsPage() {
       )}
       {isAdmin && (
         <p className="text-xs text-stone-500">
-          Add moderators in the Supabase SQL editor:{" "}
-          <code>insert into admins (user_id) select id from auth.users where email = &apos;…&apos;;</code>
+          Super admins manage the admin team on the <a href="/admin?tab=admins" className="underline">Admin page</a>.
         </p>
       )}
     </div>

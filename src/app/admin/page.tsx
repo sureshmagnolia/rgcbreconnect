@@ -1,2 +1,207 @@
-import { redirect } from "next/navigation";
-export default function AdminRedirect() { redirect("/applications"); }
+import Link from "next/link";
+import { requireAdmin } from "@/lib/auth";
+import { PROGRAMS } from "@/lib/constants";
+import { timeAgo } from "@/lib/feed";
+import { Avatar } from "@/components/Avatar";
+import { adminSetProgram, adminSetStatus, superSetAdminRole } from "@/app/admin-actions";
+import type { Profile } from "@/lib/types";
+
+export const metadata = { title: "Admin" };
+
+type SP = { tab?: string; q?: string; status?: string; error?: string; ok?: string };
+type Row = Pick<Profile, "id" | "user_id" | "full_name" | "avatar" | "program" | "batch_year" | "pi_name" | "status">;
+const ROW = "id, user_id, full_name, avatar, program, batch_year, pi_name, status";
+
+const ACTION_LABEL: Record<string, string> = {
+  application_approved: "✅ approved application", application_auto_approved: "🤝 auto-approved (endorsements/supervisor)",
+  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_reinstated: "♻️ reinstated",
+  member_role_set: "🎓 changed role of", admin_role_set: "🛡️ changed admin role of", admin_removed: "🛡️ removed admin",
+  posts_removed: "🗑️ removed a post by", comments_removed: "🗑️ removed a comment by",
+};
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  const tab = ["members", "admins", "audit"].includes(sp.tab ?? "") ? sp.tab! : "members";
+  const { supabase, user, isSuperAdmin } = await requireAdmin();
+  const { data: adminRows } = await supabase.from("admins").select("user_id, role, created_at");
+  const adminRole = new Map((adminRows ?? []).map((a) => [a.user_id, a.role as string]));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Admin</h1>
+          <p className="text-sm text-stone-600">
+            You are a <b>{isSuperAdmin ? "super admin" : "admin"}</b>.{" "}
+            {isSuperAdmin ? "You can moderate members and manage who is an admin." : "You can moderate members. Super admins manage the admin list."}
+          </p>
+        </div>
+        <nav className="flex gap-1 rounded-lg bg-stone-100 p-1 text-sm">
+          {[["members", "Members"], ["admins", "Admins"], ["audit", "Audit log"]].map(([k, l]) => (
+            <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
+          ))}
+          <Link href="/applications" className="rounded-md px-3 py-1.5 text-stone-600">Applications →</Link>
+        </nav>
+      </div>
+      {sp.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{sp.error}</p>}
+      {sp.ok && <p className="rounded-md bg-brand-50 p-3 text-sm text-brand-900">{sp.ok}</p>}
+
+      {tab === "members" && <Members sp={sp} adminRole={adminRole} isSuperAdmin={isSuperAdmin} />}
+      {tab === "admins" && <Admins sp={sp} adminRows={adminRows ?? []} isSuperAdmin={isSuperAdmin} me={user.id} />}
+      {tab === "audit" && <Audit />}
+    </div>
+  );
+
+  async function Members({ sp, adminRole, isSuperAdmin }: { sp: SP; adminRole: Map<string, string>; isSuperAdmin: boolean }) {
+    let q = supabase.from("profiles").select(ROW).neq("status", "unclaimed").order("full_name").limit(50);
+    if (sp.q) q = q.ilike("full_name", `%${sp.q.slice(0, 80)}%`);
+    if (sp.status === "suspended") q = q.eq("status", "suspended");
+    const { data } = await q;
+    const rows = (data ?? []) as Row[];
+    return (
+      <section className="space-y-4">
+        <form className="flex flex-wrap gap-2">
+          <input type="hidden" name="tab" value="members" />
+          <input name="q" defaultValue={sp.q} className="input max-w-xs" placeholder="Search by name…" />
+          <select name="status" defaultValue={sp.status ?? ""} className="input max-w-44">
+            <option value="">All members</option><option value="suspended">Suspended only</option>
+          </select>
+          <button className="btn">Search</button>
+        </form>
+        <ul className="card divide-y divide-stone-100 p-0">
+          {rows.length === 0 && <li className="p-4 text-sm text-stone-500">No members found.</li>}
+          {rows.map((m) => {
+            const role = m.user_id ? adminRole.get(m.user_id) : undefined;
+            const locked = !!role; // admins can't be suspended; remove admin rights first
+            const roleLocked = !!role && !isSuperAdmin;
+            return (
+              <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                <Avatar src={m.avatar} name={m.full_name} size={36} />
+                <div className="min-w-40 flex-1">
+                  <Link href={`/members/${m.id}`} className="font-medium hover:text-brand-700">{m.full_name}</Link>
+                  {role && <span className="chip-brand ml-2">{role === "super_admin" ? "Super admin" : "Admin"}</span>}
+                  {m.status === "suspended" && <span className="chip ml-2 bg-red-100 text-red-700">Suspended</span>}
+                  <p className="text-xs text-stone-500">{m.batch_year ? `Batch ${m.batch_year}` : ""}{m.pi_name ? ` · ${m.pi_name} lab` : ""}</p>
+                </div>
+                <form action={adminSetProgram} className="flex gap-1">
+                  <input type="hidden" name="pid" value={m.id} />
+                  <select name="program" defaultValue={m.program} className="input py-1 text-xs" disabled={roleLocked}>
+                    {Object.entries(PROGRAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                  <button className="btn-ghost py-1 text-xs" disabled={roleLocked}>Set role</button>
+                </form>
+                {locked ? (
+                  <span className="text-xs text-stone-400" title="Remove admin rights first">Admin, so can&apos;t suspend</span>
+                ) : m.status === "suspended" ? (
+                  <form action={adminSetStatus}>
+                    <input type="hidden" name="pid" value={m.id} /><input type="hidden" name="status" value="verified" />
+                    <button className="btn-ghost py-1 text-xs text-brand-700">Reinstate</button>
+                  </form>
+                ) : (
+                  <form action={adminSetStatus} className="flex gap-1">
+                    <input type="hidden" name="pid" value={m.id} /><input type="hidden" name="status" value="suspended" />
+                    <input name="reason" required className="input w-32 py-1 text-xs" placeholder="Reason" />
+                    <button className="btn-ghost py-1 text-xs text-red-700">Suspend</button>
+                  </form>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-xs text-stone-500">Suspended members lose access immediately. Their posts stay up until you remove them.</p>
+      </section>
+    );
+  }
+
+  async function Admins({ sp, adminRows, isSuperAdmin, me }:
+    { sp: SP; adminRows: { user_id: string; role: string; created_at: string }[]; isSuperAdmin: boolean; me: string }) {
+    const ids = adminRows.map((a) => a.user_id);
+    const { data: people } = ids.length ? await supabase.from("profiles").select(ROW).in("user_id", ids) : { data: [] };
+    const byUser = new Map(((people ?? []) as Row[]).map((p) => [p.user_id, p]));
+    const supers = adminRows.filter((a) => a.role === "super_admin").length;
+
+    const { data: found } = isSuperAdmin && sp.q
+      ? await supabase.from("profiles").select(ROW).eq("status", "verified").ilike("full_name", `%${sp.q.slice(0, 80)}%`).limit(10)
+      : { data: [] };
+    const candidates = ((found ?? []) as Row[]).filter((p) => p.user_id && !ids.includes(p.user_id));
+
+    const RoleButtons = ({ uid, role }: { uid: string; role?: string }) => (
+      <form action={superSetAdminRole} className="flex gap-1">
+        <input type="hidden" name="user_id" value={uid} />
+        {role !== "admin" && <button name="role" value="admin" className="btn-ghost py-1 text-xs">{role ? "Make admin" : "Make admin"}</button>}
+        {role !== "super_admin" && <button name="role" value="super_admin" className="btn-ghost py-1 text-xs">Make super admin</button>}
+        {role && <button name="role" value="remove" className="btn-ghost py-1 text-xs text-red-700"
+          disabled={role === "super_admin" && supers <= 1}>Remove</button>}
+      </form>
+    );
+
+    return (
+      <section className="space-y-4">
+        <ul className="card divide-y divide-stone-100 p-0">
+          {adminRows.sort((a, b) => (a.role === b.role ? 0 : a.role === "super_admin" ? -1 : 1)).map((a) => {
+            const p = byUser.get(a.user_id);
+            return (
+              <li key={a.user_id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                <Avatar src={p?.avatar} name={p?.full_name ?? "Admin"} size={36} />
+                <div className="flex-1">
+                  <span className="font-medium">{p?.full_name ?? "Admin (no alumni profile)"}</span>
+                  {a.user_id === me && <span className="ml-1 text-xs text-stone-500">(you)</span>}
+                  <span className={`ml-2 ${a.role === "super_admin" ? "chip bg-amber-100 text-amber-800" : "chip-brand"}`}>
+                    {a.role === "super_admin" ? "★ Super admin" : "Admin"}
+                  </span>
+                  <p className="text-xs text-stone-500">Since {new Date(a.created_at).toLocaleDateString("en-IN")}</p>
+                </div>
+                {isSuperAdmin && <RoleButtons uid={a.user_id} role={a.role} />}
+              </li>
+            );
+          })}
+        </ul>
+        {isSuperAdmin ? (
+          <div className="card space-y-3">
+            <h2 className="font-semibold">Add an admin</h2>
+            <form className="flex gap-2">
+              <input type="hidden" name="tab" value="admins" />
+              <input name="q" defaultValue={sp.q} className="input max-w-xs" placeholder="Search verified members…" />
+              <button className="btn-ghost">Search</button>
+            </form>
+            {sp.q && candidates.length === 0 && <p className="text-sm text-stone-500">No matching verified members (who aren&apos;t already admins).</p>}
+            <ul className="space-y-2">
+              {candidates.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-3 text-sm">
+                  <Avatar src={p.avatar} name={p.full_name} size={30} />
+                  <span className="flex-1">{p.full_name} <span className="text-xs text-stone-500">{p.batch_year ? `· Batch ${p.batch_year}` : ""}</span></span>
+                  <RoleButtons uid={p.user_id!} />
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-stone-500">There must always be at least one super admin. Keep the admin team small, and make sure every admin uses 2-factor login on their Google account.</p>
+          </div>
+        ) : <p className="text-sm text-stone-500">Only super admins can add or remove admins.</p>}
+      </section>
+    );
+  }
+
+  async function Audit() {
+    const { data } = await supabase.from("admin_audit").select("*").order("id", { ascending: false }).limit(100);
+    const rows = data ?? [];
+    const actorIds = [...new Set(rows.map((r) => r.actor_id).filter(Boolean))] as string[];
+    const { data: actors } = actorIds.length ? await supabase.from("profiles").select("user_id, full_name").in("user_id", actorIds) : { data: [] };
+    const name = new Map((actors ?? []).map((a) => [a.user_id, a.full_name]));
+    return (
+      <section>
+        <ul className="card divide-y divide-stone-100 p-0 text-sm">
+          {rows.length === 0 && <li className="p-4 text-stone-500">No admin actions yet.</li>}
+          {rows.map((r) => (
+            <li key={r.id} className="px-4 py-2.5">
+              <b>{r.actor_id ? name.get(r.actor_id) ?? "An admin" : "System"}</b>{" "}
+              {ACTION_LABEL[r.action] ?? r.action} <b>{r.target_name ?? ""}</b>
+              {r.detail && <span className="text-stone-500"> · {r.detail}</span>}
+              <span className="float-right text-xs text-stone-400">{timeAgo(r.created_at)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-stone-500">The log is append-only. Not even super admins can edit or delete it from the app.</p>
+      </section>
+    );
+  }
+}

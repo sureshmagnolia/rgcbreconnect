@@ -13,6 +13,7 @@ Every rule below is enforced in Postgres, not just in the web app.
 | Fake applicant email | The application's email and user ID are always overwritten with the signed-in Google account's. | `0004` |
 | Taking over someone's listing | Applicants can't attach themselves to an existing record. | `0004` |
 | Self-promotion to member, faculty or admin | A trigger blocks users from changing status, role, ownership or ID. Approval functions check `is_admin()` and `is_faculty()`. `admins` has no write policy. | `0001`, `0003`, `0004` |
+| Rogue or compromised admin | There are two levels. Only super admins change the admin list, and there's always at least one super admin. Admins can't act against other admins. Every action goes to the append-only `admin_audit` table, which no one can edit through the API. | `0006` |
 | Endorsement abuse | Verified members only, once per applicant, never for oneself, only while pending. Faculty applications are never auto-approved. Faculty can't claim another supervisor's student. | `0002`, `0003` |
 | Stored XSS | React escapes all output, and no raw HTML is rendered. Links must be `http(s)://` (DB check). Photos must be WebP/JPEG data URLs of 40 KB or less (DB check). There's also a strict nonce-based Content-Security-Policy. | `0004`, `src/lib/security.ts` |
 | Clickjacking, sniffing, downgrade | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, HSTS, strict referrer policy. | `next.config.ts`, middleware |
@@ -46,7 +47,7 @@ These can't be set from code. The most likely real-world breach is a stolen **ad
 - [ ] Open **Advisors → Security Advisor** and resolve anything it flags.
 - [ ] Back up regularly: the free plan doesn't include point-in-time recovery, so take a periodic `supabase db dump`
       and store it somewhere private.
-- [ ] Keep the moderator list small. Review it with `select u.email from admins a join auth.users u on u.id = a.user_id;`.
+- [ ] Keep the admin team small. Review it, and the audit log, under **Admin** in the app every month.
 
 **Vercel**
 - [ ] Put `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `MEDIA_SCRIPT_URL`, `MEDIA_SCRIPT_SECRET` and `CRON_SECRET` under **Production** only, so preview deployments don't get them.

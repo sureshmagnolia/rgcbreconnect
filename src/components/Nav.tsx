@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getViewer } from "@/lib/auth";
 
 export async function Nav() {
-  const { supabase, user, isVerified } = await getViewer();
+  const { supabase, user, isVerified, isAdmin } = await getViewer();
   const [{ data: waiting }, { count: unread }] = await Promise.all([
     isVerified ? supabase.rpc("pending_application_count") : Promise.resolve({ data: 0 }),
     user ? supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null)
@@ -19,6 +19,7 @@ export async function Nav() {
             <Link href="/home" className="hover:text-brand-700">Home</Link>
             <Link href="/directory" className="hover:text-brand-700">Directory</Link>
             <Link href="/opportunities" className="hover:text-brand-700">Opportunities</Link>
+            {isAdmin && <Link href="/admin" className="hover:text-brand-700">Admin</Link>}
             <Link href="/applications" className="hover:text-brand-700">
               Applications
               {(waiting as number) > 0 && (
