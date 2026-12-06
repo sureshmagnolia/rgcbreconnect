@@ -110,6 +110,35 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
+## Google sign-in: setup & troubleshooting
+
+The Google **Client ID and Client Secret go only in the Supabase dashboard**, never in this code, in Vercel or in Git.
+
+**Google Cloud Console** (APIs & Services):
+1. **Credentials → OAuth client (Web application) → Authorized redirect URIs**: add exactly
+   `https://<your-project-ref>.supabase.co/auth/v1/callback`. This is the *Supabase* URL, not your app's.
+2. **Authorized JavaScript origins**: add your app's URL, for example `https://rgcbreconnect.vercel.app`.
+3. **OAuth consent screen**: set the app name to *RGCB ReConnect* and add a support email. Set **Publishing status to "In production"**.
+   In "Testing" mode, only listed test users can sign in. Everyone else gets *"Access blocked"*.
+   The basic `email`/`profile` scopes don't need Google verification.
+
+**Supabase** (Authentication):
+4. **Providers → Google**: turn it on and paste the Client ID and Client Secret. Save.
+5. **URL Configuration**: set **Site URL** to your app URL. Add `https://<your-app>/auth/callback` (and
+   `http://localhost:3000/auth/callback` for development) under **Redirect URLs**.
+
+**Vercel**: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` must be set. Redeploy after changing them.
+
+| What you see | Fix |
+|---|---|
+| "provider is not enabled" | Step 4 |
+| Google page says `redirect_uri_mismatch` | Step 1: the URI must be the Supabase callback, exactly |
+| "Access blocked: … has not completed the Google verification process" / only some people can log in | Step 3: publish the consent screen |
+| You land back on the home page or localhost without being signed in | Step 5: Site URL and Redirect URLs |
+| "Sign-in started in a different browser or tab" | Start and finish sign-in in the same browser |
+
+The login page now shows the exact error Google or Supabase returned, so you can match it to this table.
+
 ## Seeding a roster (optional)
 
 You don't need this with the application workflow. It's useful only if you have a reliable public list to show as

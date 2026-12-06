@@ -8,11 +8,19 @@ export function LoginForm({ next }: { next: string }) {
 
   async function google() {
     setBusy(true); setErr("");
+    // Keep the return URL clean (no query string) so it matches Supabase's redirect allow-list
+    // exactly; where to go afterwards travels in a short-lived cookie instead.
+    document.cookie = `rc_next=${encodeURIComponent(next)}; Path=/; Max-Age=600; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     const { error } = await createClient().auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+      options: { redirectTo: `${window.location.origin}/auth/callback`, queryParams: { prompt: "select_account" } },
     });
-    if (error) { setErr(error.message); setBusy(false); }
+    if (error) {
+      setErr(/provider is not enabled/i.test(error.message)
+        ? "Google sign-in isn't switched on in Supabase yet (Authentication → Providers → Google)."
+        : error.message);
+      setBusy(false);
+    }
   }
 
   return (

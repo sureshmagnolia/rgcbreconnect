@@ -12,7 +12,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="mt-1 text-sm text-stone-600">
           New here? Sign in with Google, then tell us about your time at RGCB. Three existing members (or a moderator) vouch for you, and the full app opens up.
         </p>
-        {error && <p className="mt-3 rounded-md bg-red-50 p-2 text-sm text-red-700">Sign-in failed or the link expired. Please try again.</p>}
+        {error && (
+          <p className="mt-3 rounded-md bg-red-50 p-2 text-sm text-red-700">
+            Sign-in didn&apos;t complete: {error.slice(0, 200)}
+          </p>
+        )}
         <LoginForm next={safeNext(next)} />
       </div>
     </div>
