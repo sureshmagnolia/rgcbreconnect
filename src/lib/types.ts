@@ -1,0 +1,62 @@
+export type Program = "phd" | "msc" | "postdoc" | "project_fellow" | "faculty" | "staff" | "other";
+export type MemberStatus = "unclaimed" | "pending" | "verified" | "suspended";
+export type OpportunityType = "phd" | "postdoc" | "industry" | "grant" | "collaboration" | "internship" | "other";
+
+export interface Profile {
+  id: string;
+  user_id: string | null;
+  status: MemberStatus;
+  is_seeded: boolean;
+  full_name: string;
+  program: Program;
+  batch_year: number | null;
+  end_year: number | null;
+  pi_name: string | null;
+  division: string | null;
+  thesis_title: string | null;
+  current_position: string | null;
+  current_org: string | null;
+  city: string | null;
+  country: string | null;
+  bio: string | null;
+  keywords: string[];
+  orcid: string | null;
+  linkedin_url: string | null;
+  website_url: string | null;
+  mentor_applications: boolean;
+  mentor_relocation: string[];
+  can_refer: boolean;
+}
+
+export interface JoinRequest {
+  id: string;
+  user_id: string;
+  profile_id: string | null;
+  full_name: string;
+  program: Program;
+  batch_year: number | null;
+  end_year: number | null;
+  pi_name: string | null;
+  division: string | null;
+  evidence: string | null;
+  email: string | null;
+  status: "pending" | "approved" | "rejected";
+  reviewer_note: string | null;
+  created_at: string;
+}
+
+export interface Opportunity {
+  id: string;
+  author_id: string;
+  type: OpportunityType;
+  title: string;
+  organization: string;
+  location: string | null;
+  country: string | null;
+  description: string;
+  apply_url: string | null;
+  deadline: string | null;
+  can_refer: boolean;
+  is_open: boolean;
+  created_at: string;
+}

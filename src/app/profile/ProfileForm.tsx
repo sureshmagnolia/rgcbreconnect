@@ -1,0 +1,82 @@
+"use client";
+import { useActionState } from "react";
+import { updateProfile } from "@/app/actions";
+import { DIVISIONS, PROGRAMS } from "@/lib/constants";
+import type { Profile } from "@/lib/types";
+
+function Field({ name, label, d, type = "text", span, placeholder }:
+  { name: string; label: string; d?: string | number | null; type?: string; span?: boolean; placeholder?: string }) {
+  return (
+    <div className={span ? "sm:col-span-2" : ""}>
+      <label className="label" htmlFor={name}>{label}</label>
+      <input id={name} name={name} type={type} defaultValue={d ?? ""} className="input" placeholder={placeholder} />
+    </div>
+  );
+}
+
+export function ProfileForm({ p, email, showEmail }: { p: Profile; email: string | null; showEmail: boolean }) {
+  const [state, action, busy] = useActionState(updateProfile, {});
+  return (
+    <form action={action} className="space-y-6">
+      <section className="card grid gap-4 sm:grid-cols-2">
+        <h2 className="font-semibold sm:col-span-2">Time at RGCB <span className="font-normal text-stone-500">· {PROGRAMS[p.program]}</span></h2>
+        <Field name="full_name" label="Full name" d={p.full_name} span />
+        <Field name="batch_year" label="Year joined" d={p.batch_year} type="number" />
+        <Field name="end_year" label="Year left" d={p.end_year} type="number" />
+        <Field name="pi_name" label="PI / Lab" d={p.pi_name} />
+        <div>
+          <label className="label" htmlFor="division">Division</label>
+          <input id="division" name="division" list="divs" defaultValue={p.division ?? ""} className="input" />
+          <datalist id="divs">{DIVISIONS.map((d) => <option key={d} value={d} />)}</datalist>
+        </div>
+        <Field name="thesis_title" label="Thesis / project title" d={p.thesis_title} span />
+      </section>
+
+      <section className="card grid gap-4 sm:grid-cols-2">
+        <h2 className="font-semibold sm:col-span-2">Now</h2>
+        <Field name="current_position" label="Position" d={p.current_position} placeholder="Postdoctoral Fellow" />
+        <Field name="current_org" label="Institution / company" d={p.current_org} placeholder="EMBL Heidelberg" />
+        <Field name="city" label="City" d={p.city} />
+        <Field name="country" label="Country" d={p.country} />
+        <Field name="keywords" label="Research keywords & techniques (comma-separated)" d={p.keywords.join(", ")} span
+          placeholder="single-cell RNA-seq, Plasmodium, CRISPR screens, flow cytometry" />
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="bio">About</label>
+          <textarea id="bio" name="bio" rows={4} maxLength={2000} defaultValue={p.bio ?? ""} className="input" />
+        </div>
+        <Field name="orcid" label="ORCID iD" d={p.orcid} placeholder="0000-0002-1825-0097" />
+        <Field name="linkedin_url" label="LinkedIn URL" d={p.linkedin_url} />
+        <Field name="website_url" label="Lab / personal website" d={p.website_url} span />
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Mentorship & relocation desk</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="mentor_applications" defaultChecked={p.mentor_applications} />
+          I&apos;m open to reviewing SOPs and fellowship applications
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="can_refer" defaultChecked={p.can_refer} />
+          I can give internal referrals at my organization
+        </label>
+        <Field name="mentor_relocation" label="I can advise people moving to (comma-separated)"
+          d={p.mentor_relocation.join(", ")} placeholder="Germany, Boston, Bengaluru" />
+      </section>
+
+      <section className="card space-y-2">
+        <h2 className="font-semibold">Privacy</h2>
+        <p className="text-sm text-stone-600">Your email on file: <b>{email ?? "none"}</b></p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="show_email" defaultChecked={showEmail} />
+          Show my email to verified members (otherwise they can only reach me through the message relay)
+        </label>
+      </section>
+
+      <div className="flex items-center gap-4">
+        <button className="btn" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
+        {state.ok && <span className="text-sm text-brand-700">{state.ok}</span>}
+        {state.error && <span className="text-sm text-red-600">{state.error}</span>}
+      </div>
+    </form>
+  );
+}
