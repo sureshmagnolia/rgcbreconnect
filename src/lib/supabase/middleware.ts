@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp } from "@/lib/security";
 
-const PROTECTED = ["/directory", "/members", "/opportunities", "/profile", "/admin", "/applications", "/join", "/pending"];
+const PROTECTED = ["/directory", "/members", "/opportunities", "/profile", "/admin", "/applications", "/join", "/pending", "/home", "/posts", "/notifications"];
 
 export async function updateSession(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());

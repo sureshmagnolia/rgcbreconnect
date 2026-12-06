@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { getViewer } from "@/lib/auth";
 
 const FEATURES = [
   ["Lab-lineage directory", "Find people by PI, research division, program and batch, not just graduation year."],
@@ -10,7 +11,8 @@ const FEATURES = [
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const { deleted } = await searchParams;
-  const supabase = await createClient();
+  const { supabase, isVerified } = await getViewer();
+  if (isVerified && !deleted) redirect("/home"); // members land on their personal home
   const { data } = await supabase.rpc("community_stats");
   const stats = data?.[0] as { members: number; countries: number; open_opportunities: number } | undefined;
 

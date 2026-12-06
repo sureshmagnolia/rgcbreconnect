@@ -5,13 +5,22 @@ import { PROGRAMS } from "@/lib/constants";
 import type { Profile } from "@/lib/types";
 import { ContactForm } from "./ContactForm";
 import { Avatar } from "@/components/Avatar";
+import { Composer } from "@/components/feed/Composer";
+import { PostCard } from "@/components/feed/PostCard";
+import { loadFeed } from "@/lib/feed";
+import { todayIST } from "@/lib/constants";
 
 export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, profile: me } = await requireVerified();
+  const { supabase, user, profile: me, isAdmin } = await requireVerified();
   const { data: p } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle<Profile>();
   if (!p) notFound();
 
+  const [wall, { data: bdays }] = await Promise.all([
+    loadFeed(supabase, user.id, { aboutProfile: id, limit: 20 }),
+    supabase.rpc("upcoming_birthdays", { today: todayIST(), days: 0 }),
+  ]);
+  const birthdayToday = ((bdays ?? []) as { profile_id: string }[]).some((b) => b.profile_id === id);
   const [{ data: email }, { data: labmates }] = await Promise.all([
     supabase.rpc("visible_email", { pid: p.id }),
     p.pi_name
@@ -31,6 +40,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold">{p.full_name}</h1>
             {p.status === "unclaimed" && <span className="chip">Roster record · not yet joined</span>}
+            {birthdayToday && <span className="chip bg-pink-100 text-pink-700">🎂 Birthday today!</span>}
           </div>
           <p className="text-stone-600">
             {PROGRAMS[p.program]}{p.batch_year ? ` · ${p.batch_year}${p.end_year ? `–${p.end_year}` : ""}` : ""}
@@ -65,7 +75,18 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         {isMe && <Link href="/profile" className="btn-ghost">Edit my profile</Link>}
       </article>
 
-      <aside className="space-y-6">
+      <section className="space-y-4 lg:col-start-1">
+        <h2 className="text-lg font-semibold">{isMe ? "Your wall" : `${p.full_name.split(" ")[0]}'s wall`} <span className="text-sm font-normal text-stone-500">· wishes & shout-outs</span></h2>
+        {!isMe && p.status === "verified" && (
+          <Composer about={{ id: p.id, name: p.full_name }} kind={birthdayToday ? "wish" : "general"} showTags={false}
+            placeholder={birthdayToday ? `Happy birthday, ${p.full_name.split(" ")[0]}! 🎂` : `Congratulate or say hi to ${p.full_name.split(" ")[0]}…`} />
+        )}
+        {wall.length === 0
+          ? <p className="text-sm text-stone-500">{isMe ? "Wishes and shout-outs from others will appear here." : "Nothing here yet. Be the first to write something!"}</p>
+          : wall.map((post) => <PostCard key={post.id} post={post} me={user.id} isAdmin={isAdmin} />)}
+      </section>
+
+      <aside className="space-y-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {!isMe && p.status === "verified" && <ContactForm toProfile={p.id} name={p.full_name} />}
         {lab.length > 0 && (
           <div className="card">

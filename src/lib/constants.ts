@@ -39,3 +39,20 @@ export const DISCLAIMER =
 
 /** Must match endorsement_threshold() in the database. */
 export const ENDORSEMENTS_NEEDED = 3;
+
+export const POST_TAGS: Record<string, string> = {
+  new_job: "💼 New position",
+  paper: "📄 New paper",
+  grant: "💰 Grant / fellowship",
+  defense: "🎓 Thesis defended",
+  award: "🏅 Award",
+  throwback: "🕰️ Throwback",
+  lab_fail: "😅 Lab fail",
+  other: "✨ Other",
+};
+export const REACTIONS = ["🎉", "❤️", "👏", "🧬", "😂", "🙏"] as const;
+
+/** Today's date in India (RGCB's home time zone), as YYYY-MM-DD. */
+export function todayIST(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}

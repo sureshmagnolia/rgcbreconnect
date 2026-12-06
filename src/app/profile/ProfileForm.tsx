@@ -15,7 +15,10 @@ function Field({ name, label, d, type = "text", span, placeholder }:
   );
 }
 
-export function ProfileForm({ p, email, showEmail }: { p: Profile; email: string | null; showEmail: boolean }) {
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+export function ProfileForm({ p, email, showEmail, birthday }:
+  { p: Profile; email: string | null; showEmail: boolean; birthday: { day: number | null; month: number | null; visible: boolean } }) {
   const [state, action, busy] = useActionState(updateProfile, {});
   return (
     <form action={action} className="space-y-6">
@@ -66,6 +69,25 @@ export function ProfileForm({ p, email, showEmail }: { p: Profile; email: string
         </label>
         <Field name="mentor_relocation" label="I can advise people moving to (comma-separated)"
           d={p.mentor_relocation.join(", ")} placeholder="Germany, Boston, Bengaluru" />
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">🎂 Birthday</h2>
+        <p className="text-sm text-stone-600">Day and month only, never the year. Your RGCB family can send you wishes on the day.</p>
+        <div className="flex gap-2">
+          <select name="birth_day" defaultValue={birthday.day ?? ""} className="input max-w-24" aria-label="Day">
+            <option value="">Day</option>
+            {Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+          </select>
+          <select name="birth_month" defaultValue={birthday.month ?? ""} className="input max-w-44" aria-label="Month">
+            <option value="">Month</option>
+            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+          </select>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="birthday_visible" defaultChecked={birthday.visible} />
+          Show my birthday to members (otherwise only you get a birthday greeting)
+        </label>
       </section>
 
       <section className="card space-y-2">

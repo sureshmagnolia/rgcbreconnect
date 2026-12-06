@@ -31,6 +31,6 @@ export async function requireVerified() {
 export async function requireAdmin() {
   const v = await getViewer();
   if (!v.user) redirect("/login");
-  if (!v.isAdmin) redirect("/directory");
+  if (!v.isAdmin) redirect("/home");
   return v as typeof v & { user: NonNullable<typeof v.user> };
 }

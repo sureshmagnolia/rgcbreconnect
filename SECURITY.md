@@ -24,6 +24,10 @@ Every rule below is enforced in Postgres, not just in the web app.
 | Service key exposure | `SUPABASE_SERVICE_ROLE_KEY` is only imported in `server-only` modules and is never `NEXT_PUBLIC_`. | `src/lib/supabase/admin.ts` |
 | Session forgery | The server always validates sessions with `auth.getUser()`, never by trusting the cookie. | middleware, `lib/auth.ts` |
 | Vulnerable dependencies | `npm audit` showed 0 known vulnerabilities (Dec 2026). Dependabot opens weekly update PRs. | `.github/dependabot.yml` |
+| Member-only media in Google Drive | The browser never calls Apps Script. The server checks membership, then sends an HMAC-signed request that expires in 5 minutes and is single-use. The script only touches its own private folder and verifies a SHA-256 checksum. Uploads are capped at 4 MB, and the real file type is checked from its bytes against an allowlist (no SVG/HTML). Files are served with `nosniff`, a sandboxed CSP, and PDFs as downloads. | `apps-script/Code.gs`, `src/lib/media.ts`, `src/app/api/media` |
+| Secrets for media and cron | `MEDIA_SCRIPT_URL`, `MEDIA_SCRIPT_SECRET` and `CRON_SECRET` exist only in Vercel and Apps Script settings, never in code. The cron route compares its secret in constant time. | `.env.example`, `src/app/api/cron` |
+| Birthdays | Day and month only, in the owner-only table. Others see them only through `upcoming_birthdays()`, and only if the owner allows it. | `0005` |
+| Social spam | Daily caps in the DB: 20 posts, 100 comments, 300 reactions and 30 uploads per member. Fixed emoji set. Authors and moderators can delete posts, and post authors can delete comments on their posts. | `0005`, `/api/media` |
 | Right to erasure (India DPDP Act) | **Delete my account** on the profile page removes the profile, photo, contacts, applications, endorsements, posts and messages. | `/profile` |
 
 ## One-time dashboard settings (do these before launch)
@@ -45,8 +49,11 @@ These can't be set from code. The most likely real-world breach is a stolen **ad
 - [ ] Keep the moderator list small. Review it with `select u.email from admins a join auth.users u on u.id = a.user_id;`.
 
 **Vercel**
-- [ ] Put `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` under **Production** only, so preview deployments don't get them.
+- [ ] Put `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `MEDIA_SCRIPT_URL`, `MEDIA_SCRIPT_SECRET` and `CRON_SECRET` under **Production** only, so preview deployments don't get them.
 - [ ] Turn on **Deployment Protection** for preview deployments.
+
+**Google Drive**
+- [ ] Never share the media folder, by link or with people. The Apps Script reads it as you.
 
 **If a key ever leaks** (for example, it gets committed or pasted into chat): roll it in Supabase under Settings → API,
 update it in Vercel, and redeploy.

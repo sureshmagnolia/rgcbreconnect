@@ -22,6 +22,27 @@ PhD scholars, MSc graduates, postdocs, project staff and former scientists.
 | Opportunity and referral board: PhD, postdoc, industry, grants, collaborations | `/opportunities` |
 | Installable PWA manifest | `src/app/manifest.ts` |
 
+## Private social network
+
+- **Personal home page** (`/home`):
+  - a greeting in the member's own local time
+  - birthday and "N years since you joined RGCB" banners
+  - your lab family (or, for faculty, your students), your batch, and people near you
+  - the batch race leaderboard
+  - opportunities matching your keywords
+  - "people from your lab are waiting for your vouch"
+  - a profile-completeness meter
+- **Feed**: shout-outs (new job, paper, grant, defence, award, throwback, lab fail), up to 6 photos or PDFs
+  per post, 🎉❤️👏🧬😂🙏 reactions, and comments.
+- **Birthdays**: day and month only, never the year, stored with the private contact details. Members can hide theirs.
+  - "Birthdays this week" appears on the home page, with one-click **Send wishes**.
+  - Wishes appear on the person's **wall** on their member page.
+  - At 6 am India time, a daily job sends each birthday member a personal greeting by email and in the app (`vercel.json` cron).
+- **Notifications** 🔔: reactions, comments, wishes, posts about you, endorsements, and the welcome on approval.
+- **Media**: full-size files go to a private Google Drive folder through an Apps Script web app
+  (see **[apps-script/README.md](apps-script/README.md)**). Thumbnails stay in the database for speed.
+  The script URL and its signing secret are server-only environment variables: `MEDIA_SCRIPT_URL` and `MEDIA_SCRIPT_SECRET`.
+
 ## How people get in
 
 1. **Sign in with Google.** Until approved, the only pages available are the application form and the progress page.
@@ -69,7 +90,7 @@ a moderator, an anonymous visitor, an attempt to raise one's own status, and a d
 ## Zero-cost setup (about 30 minutes)
 
 1. **Supabase** (free tier): create a project, then run the files in `supabase/migrations/` in order
-   (`0001` → `0004`) in the SQL editor.
+   (`0001` → `0005`) in the SQL editor.
 2. **Auth**: under Supabase → Authentication → Providers, enable **Google** using an OAuth client from Google Cloud Console.
    Turn the Email provider **off**.
    Add `https://YOUR-DOMAIN/auth/callback` to the redirect URLs.
@@ -78,7 +99,10 @@ a moderator, an anonymous visitor, an attempt to raise one's own status, and a d
 4. **Env vars**: copy `.env.example` to `.env.local` and fill it in. Put the same values in Vercel or Cloudflare.
 5. **Email relay** (optional): create a free Resend account, verify a sending domain, and set `RESEND_API_KEY`
    and `RELAY_FROM_EMAIL`. Without these, messages are saved and moderators can forward them.
-6. **Deploy**: push to GitHub and import the repo into Vercel (Hobby plan, free).
+6. **Media** (optional): set up the Drive backend by following `apps-script/README.md`. Without it, posts work as text only.
+7. **Birthday job**: set `CRON_SECRET` in Vercel to a long random string (`openssl rand -hex 32`). Vercel calls
+   `/api/cron/daily` every day at 6 am India time.
+8. **Deploy**: push to GitHub and import the repo into Vercel (Hobby plan, free).
 
 ```bash
 npm install
@@ -111,6 +135,8 @@ only to verified members. Honour any request to remove a record: in SQL, run `de
 
 ## Roadmap
 
+- **Next**: coffee roulette, "I'm in town" alerts, weekly trivia, the lab family tree visual, and a bio-art contest
+  (see the engagement plan).
 - **Phase 2**: global alumni map (lat/long columns already exist; use Leaflet with OpenStreetMap tiles, which are free),
   a reagent/protocol exchange (same pattern as `opportunities`), and a monthly email digest
   (Supabase scheduled function + Resend).

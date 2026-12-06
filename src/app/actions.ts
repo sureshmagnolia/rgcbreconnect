@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { OPPORTUNITY_TYPES, PROGRAMS } from "@/lib/constants";
 import { sendEmail } from "@/lib/email";
 import { isSmallImage } from "@/lib/image";
+import { deleteFromDrive } from "@/lib/media";
 
 const str = (f: FormData, k: string, max = 500) => {
   const v = String(f.get(k) ?? "").trim().slice(0, max);
@@ -41,7 +42,7 @@ function friendly(error: { code?: string; message: string }, context: string): s
 export async function submitJoinRequest(_: FormState, f: FormData): Promise<FormState> {
   const { supabase, user, profile } = await getViewer();
   if (!user) redirect("/login");
-  if (profile?.status === "verified") redirect("/directory");
+  if (profile?.status === "verified") redirect("/home");
 
   const program = String(f.get("program"));
   if (!(program in PROGRAMS)) return { error: "Choose your role at RGCB." };
@@ -116,8 +117,17 @@ export async function updateProfile(_: FormState, f: FormData): Promise<FormStat
   }).eq("id", profile.id);
   if (error) return { error: friendly(error, "profile") };
 
-  const { error: cErr } = await supabase.from("profile_contacts")
-    .upsert({ profile_id: profile.id, show_email: f.get("show_email") === "on" }, { onConflict: "profile_id" });
+  const bd = Number(f.get("birth_day")), bm = Number(f.get("birth_month"));
+  const maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][bm - 1] ?? 0;
+  const hasBirthday = Number.isInteger(bd) && Number.isInteger(bm) && bm >= 1 && bm <= 12 && bd >= 1 && bd <= maxDay;
+  if ((f.get("birth_day") || f.get("birth_month")) && !hasBirthday) return { error: "Please choose a valid birthday (day and month)." };
+  const { error: cErr } = await supabase.from("profile_contacts").upsert({
+    profile_id: profile.id,
+    show_email: f.get("show_email") === "on",
+    birth_day: hasBirthday ? bd : null,
+    birth_month: hasBirthday ? bm : null,
+    birthday_visible: f.get("birthday_visible") === "on",
+  }, { onConflict: "profile_id" });
   if (cErr) return { error: friendly(cErr, "profile_contacts") };
 
   revalidatePath("/directory");
@@ -253,6 +263,9 @@ export async function deleteMyAccount(_: FormState, f: FormData): Promise<FormSt
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { error: "Account deletion isn't configured yet. Please contact a moderator." };
 
   const admin = createAdminClient();
+  // Their files in Google Drive first (rows cascade with the login below).
+  const { data: files } = await admin.from("media_files").select("drive_id").eq("owner_id", user.id);
+  if (files?.length) await Promise.all(files.map((x) => deleteFromDrive(x.drive_id)));
   // Profile first (its contacts, received messages cascade), then the login itself
   // (applications, endorsements, posts and sent messages cascade from auth.users).
   if (profile) {

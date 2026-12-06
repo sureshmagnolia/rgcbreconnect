@@ -1,0 +1,64 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendEmail } from "@/lib/email";
+import { PROGRAMS, todayIST } from "@/lib/constants";
+
+export const runtime = "nodejs";
+
+/**
+ * Runs once a day (vercel.json → 00:30 UTC = 6:00 am IST). Vercel sends
+ * "Authorization: Bearer $CRON_SECRET"; anyone else gets 401.
+ * Sends every member a personal birthday greeting (email + in-app), once per day.
+ */
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET ?? "";
+  const got = Buffer.from(request.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret}`);
+  if (secret.length < 16 || got.length !== want.length || !timingSafeEqual(got, want)) {
+    return new NextResponse("Unauthorized", { status: 401 });
+  }
+
+  const admin = createAdminClient();
+  const today = todayIST();
+  const [y, m, d] = today.split("-").map(Number);
+  const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+  // 29 Feb birthdays are celebrated on 28 Feb in non-leap years.
+  const days = m === 2 && d === 28 && !leap ? [28, 29] : [d];
+
+  const { data: rows, error } = await admin.from("profile_contacts")
+    .select("profile_id, email, birth_day, profiles!inner(user_id, full_name, status, program, batch_year, pi_name)")
+    .eq("birth_month", m).in("birth_day", days).eq("profiles.status", "verified");
+  if (error) { console.error("[cron birthdays]", error.message); return NextResponse.json({ error: "query failed" }, { status: 500 }); }
+
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  let greeted = 0;
+  for (const r of rows ?? []) {
+    const p = (Array.isArray(r.profiles) ? r.profiles[0] : r.profiles) as
+      { user_id: string; full_name: string; program: keyof typeof PROGRAMS; batch_year: number | null; pi_name: string | null };
+    if (!p?.user_id) continue;
+
+    // Idempotent: skip if already greeted today (cron retries).
+    const { count } = await admin.from("notifications").select("id", { count: "exact", head: true })
+      .eq("user_id", p.user_id).eq("kind", "birthday").gte("created_at", `${today}T00:00:00+05:30`);
+    if (count) continue;
+
+    await admin.from("notifications").insert({ user_id: p.user_id, kind: "birthday" });
+    greeted++;
+
+    if (r.email) {
+      const first = p.full_name.split(" ")[0];
+      const roots = [p.batch_year && `the ${p.batch_year} batch`, p.pi_name && `the ${p.pi_name} lab`].filter(Boolean).join(" and ");
+      await sendEmail({
+        to: r.email,
+        subject: `Happy birthday, ${first}! 🎂`,
+        text: `Dear ${first},\n\nWishing you a wonderful birthday from your RGCB family!\n\n` +
+          (roots ? `Everyone from ${roots}, and every corner of the RGCB network, is celebrating you today.\n\n` : "") +
+          `Your friends can send you wishes on your wall:\n${site}/members/${r.profile_id}\n\n` +
+          `Have a great year ahead, in the lab and beyond. 🧬\n\nWith warm wishes,\nRGCB ReConnect\n\n` +
+          `(${PROGRAMS[p.program] ?? ""} · you can turn off birthday visibility on your profile)`,
+      });
+    }
+  }
+  return NextResponse.json({ date: today, birthdays: rows?.length ?? 0, greeted });
+}

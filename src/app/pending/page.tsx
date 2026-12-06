@@ -10,7 +10,7 @@ export const metadata = { title: "Awaiting endorsements" };
 export default async function PendingPage() {
   const { supabase, user, isVerified, pending } = await getViewer();
   if (!user) redirect("/login");
-  if (isVerified) redirect("/directory");
+  if (isVerified) redirect("/home");
   if (!pending || pending.status !== "pending") redirect("/join");
 
   const { data } = await supabase.rpc("my_endorsements");

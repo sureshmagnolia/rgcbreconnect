@@ -8,7 +8,7 @@ export const metadata = { title: "Apply to join" };
 export default async function JoinPage() {
   const { supabase, user, isVerified, pending } = await getViewer();
   if (!user) redirect("/login");
-  if (isVerified) redirect("/directory");
+  if (isVerified) redirect("/home");
   if (pending?.status === "pending") redirect("/pending");
 
   const { data: faculty } = await supabase.rpc("faculty_directory");

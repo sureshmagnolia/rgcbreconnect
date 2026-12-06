@@ -91,3 +91,46 @@ export interface Opportunity {
   is_open: boolean;
   created_at: string;
 }
+
+export type PostKind = "update" | "memory" | "wish" | "general";
+
+export interface MediaItem {
+  id: string;
+  mime: string;
+  name: string | null;
+  thumb: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface PersonLite {
+  id: string;
+  user_id: string | null;
+  full_name: string;
+  avatar: string | null;
+  program: Program;
+  batch_year: number | null;
+}
+
+export interface FeedComment {
+  id: string;
+  body: string;
+  created_at: string;
+  author_id: string;
+  author: PersonLite | null;
+}
+
+export interface FeedPost {
+  id: string;
+  author_id: string;
+  kind: PostKind;
+  tag: string | null;
+  body: string;
+  about_profile: string | null;
+  created_at: string;
+  author: PersonLite | null;
+  about: PersonLite | null;
+  media: MediaItem[];
+  reactions: { emoji: string; count: number; mine: boolean }[];
+  comments: FeedComment[];
+}
