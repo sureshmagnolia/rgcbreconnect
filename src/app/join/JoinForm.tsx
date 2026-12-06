@@ -6,8 +6,8 @@ import type { JoinRequest, Scientist } from "@/lib/types";
 import { PiPicker } from "@/components/PiPicker";
 import { AvatarInput } from "@/components/AvatarInput";
 
-export function JoinForm({ email, defaultName, previous, scientists }:
-  { email: string; defaultName: string; previous: JoinRequest | null; scientists: Scientist[] }) {
+export function JoinForm({ email, defaultName, previous, scientists, adminSetup }:
+  { email: string; defaultName: string; previous: JoinRequest | null; scientists: Scientist[]; adminSetup?: boolean }) {
   const [state, action, busy] = useActionState(submitJoinRequest, {});
   const [name, setName] = useState(previous?.full_name ?? defaultName);
   const [program, setProgram] = useState<string>(previous?.program ?? "");
@@ -86,7 +86,7 @@ export function JoinForm({ email, defaultName, previous, scientists }:
       </div>
 
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      <button className="btn" disabled={busy}>{busy ? "Submitting…" : "Submit application"}</button>
+      <button className="btn" disabled={busy}>{busy ? "Saving…" : adminSetup ? "Create my profile" : "Submit application"}</button>
     </form>
   );
 }

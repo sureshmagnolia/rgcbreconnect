@@ -1,11 +1,24 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import type { JoinRequest, Profile } from "./types";
 
-export async function getViewer() {
+/** The signed-in user, from a verified session token. */
+export type ViewerUser = { id: string; email: string | undefined; user_metadata: Record<string, unknown> };
+
+/**
+ * Who is looking at this page. Wrapped in cache() so the nav bar and the page share one lookup per request.
+ * getClaims() verifies the session token signature locally when the project uses asymmetric signing keys
+ * (no round trip to Supabase Auth), and falls back to asking Supabase Auth otherwise.
+ */
+export const getViewer = cache(async () => {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getClaims();
+  const c = data?.claims;
+  const user: ViewerUser | null = c?.sub
+    ? { id: c.sub, email: c.email as string | undefined, user_metadata: (c.user_metadata ?? {}) as Record<string, unknown> }
+    : null;
   if (!user) return { supabase, user: null, profile: null, isAdmin: false, isSuperAdmin: false, isVerified: false, isFaculty: false, pending: null };
 
   const [{ data: profile }, { data: admin }, { data: pending }] = await Promise.all([
@@ -19,7 +32,7 @@ export async function getViewer() {
   const isVerified = isAdmin || profile?.status === "verified";
   const isFaculty = profile?.status === "verified" && profile.program === "faculty";
   return { supabase, user, profile, isAdmin, isSuperAdmin, isVerified, isFaculty, pending };
-}
+});
 
 /** Gate for member-only pages: signed in AND verified by a moderator. */
 export async function requireVerified() {

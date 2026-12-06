@@ -41,7 +41,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {isSuperAdmin ? "You can moderate members and manage who is an admin." : "You can moderate members. Super admins manage the admin list."}
           </p>
         </div>
-        <nav className="flex gap-1 rounded-lg bg-stone-100 p-1 text-sm">
+        <nav className="-mx-1 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-stone-100 p-1 text-sm whitespace-nowrap">
           {[["members", "Members"], ["scientists", "Scientists"], ["admins", "Admins"], ["audit", "Audit log"]].map(([k, l]) => (
             <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
           ))}
@@ -89,7 +89,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {m.status === "suspended" && <span className="chip ml-2 bg-red-100 text-red-700">Suspended</span>}
                   <p className="text-xs text-stone-500">{m.batch_year ? `Batch ${m.batch_year}` : ""}{m.pi_name ? ` · ${m.pi_name} lab` : ""}</p>
                 </div>
-                <form action={adminSetProgram} className="flex gap-1">
+                <form action={adminSetProgram} className="flex flex-wrap gap-1">
                   <input type="hidden" name="pid" value={m.id} />
                   <select name="program" defaultValue={m.program} className="input py-1 text-xs" disabled={roleLocked}>
                     {Object.entries(PROGRAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -104,7 +104,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <button className="btn-ghost py-1 text-xs text-brand-700">Reinstate</button>
                   </form>
                 ) : (
-                  <form action={adminSetStatus} className="flex gap-1">
+                  <form action={adminSetStatus} className="flex flex-wrap gap-1">
                     <input type="hidden" name="pid" value={m.id} /><input type="hidden" name="status" value="suspended" />
                     <input name="reason" required className="input w-32 py-1 text-xs" placeholder="Reason" />
                     <button className="btn-ghost py-1 text-xs text-red-700">Suspend</button>
@@ -132,7 +132,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const candidates = ((found ?? []) as Row[]).filter((p) => p.user_id && !ids.includes(p.user_id));
 
     const RoleButtons = ({ uid, role }: { uid: string; role?: string }) => (
-      <form action={superSetAdminRole} className="flex gap-1">
+      <form action={superSetAdminRole} className="flex flex-wrap gap-1">
         <input type="hidden" name="user_id" value={uid} />
         {role !== "admin" && <button name="role" value="admin" className="btn-ghost py-1 text-xs">{role ? "Make admin" : "Make admin"}</button>}
         {role !== "super_admin" && <button name="role" value="super_admin" className="btn-ghost py-1 text-xs">Make super admin</button>}

@@ -34,7 +34,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <article className="card space-y-5">
-        <header className="flex gap-5">
+        <header className="flex flex-col gap-4 sm:flex-row sm:gap-5">
           <Avatar src={p.avatar} name={p.full_name} size={96} />
           <div>
           <div className="flex flex-wrap items-center gap-2">

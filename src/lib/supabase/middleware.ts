@@ -33,8 +33,10 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // getUser() validates the session with Supabase Auth (getSession() would trust the cookie).
-  const { data: { user } } = await supabase.auth.getUser();
+  // getClaims() refreshes an expiring session and verifies the token (locally with asymmetric
+  // signing keys, otherwise via Supabase Auth). getSession() alone would trust the cookie.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ?? null;
   const path = request.nextUrl.pathname;
   if (!user && PROTECTED.some((p) => path === p || path.startsWith(p + "/"))) {
     const url = request.nextUrl.clone();

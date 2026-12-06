@@ -94,6 +94,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           </div>
         </header>
 
+        {!profile && isAdmin && (
+          <Link href="/join" className="card flex items-center gap-3 border-brand-100 bg-brand-50 hover:bg-brand-100">
+            <span className="text-2xl">🪪</span>
+            <span className="flex-1 text-sm"><b>Create your alumni profile.</b> You&apos;re an admin without a member profile. Add one in a minute; it goes live straight away.</span>
+            <span className="text-brand-700">→</span>
+          </Link>
+        )}
+
         {myBirthdayToday && (
           <div className="card bg-gradient-to-r from-amber-100 via-pink-50 to-brand-50 text-center">
             <p className="text-4xl">🎂🎉</p>

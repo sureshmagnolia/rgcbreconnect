@@ -41,7 +41,7 @@ function friendly(error: { code?: string; message: string }, context: string): s
 // ─── Apply to join ───
 // The email is always the Google-verified address of the signed-in user, never a typed one.
 export async function submitJoinRequest(_: FormState, f: FormData): Promise<FormState> {
-  const { supabase, user, profile } = await getViewer();
+  const { supabase, user, profile, isAdmin, pending } = await getViewer();
   if (!user) redirect("/login");
   if (profile?.status === "verified") redirect("/home");
 
@@ -59,7 +59,12 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
   const sid = str(f, "scientist_id", 40);
   const scientist_id = sid && UUID.test(sid) ? sid : null;
 
-  const { error } = await supabase.from("join_requests").insert({
+  // Admins can create their own alumni profile: replace any earlier pending application, then approve it.
+  if (isAdmin && pending?.status === "pending") {
+    await supabase.rpc("review_join_request", { req: pending.id, approve: false, note: "Replaced by a new application" });
+  }
+
+  const { data: created, error } = await supabase.from("join_requests").insert({
     user_id: user.id,
     full_name,
     program,
@@ -72,9 +77,15 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
     evidence: str(f, "evidence", 1000),
     photo,
     email: user.email,
-  });
+  }).select("id").single();
   if (error) {
     return { error: error.code === "23505" ? "You already have an application awaiting review." : friendly(error, "join") };
+  }
+  if (isAdmin) {
+    const { error: e2 } = await supabase.rpc("review_join_request", { req: created.id, approve: true, note: "Admin's own profile" });
+    if (e2) return { error: friendly(e2, "join") };
+    revalidatePath("/", "layout");
+    redirect("/profile?welcome=1");
   }
   redirect("/pending");
 }
