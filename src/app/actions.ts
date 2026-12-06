@@ -43,13 +43,24 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
   const photo = str(f, "photo", 40_000);
   if (!isSmallImage(photo)) return { error: "That photo could not be processed. Please try another." };
 
+  // Supervisor must be one of the verified faculty; their name becomes the PI.
+  let supervisor_id = str(f, "supervisor_id", 40);
+  let pi_name = str(f, "pi_name", 120);
+  if (supervisor_id) {
+    const { data: fac } = await supabase.rpc("faculty_directory");
+    const match = ((fac ?? []) as { id: string; full_name: string }[]).find((x) => x.id === supervisor_id);
+    if (match) pi_name = match.full_name; else supervisor_id = null;
+  }
+  if (program === "faculty") supervisor_id = null;
+
   const { error } = await supabase.from("join_requests").insert({
     user_id: user.id,
     full_name,
     program,
     batch_year,
     end_year: year(f, "end_year"),
-    pi_name: str(f, "pi_name", 120),
+    pi_name,
+    supervisor_id,
     division: str(f, "division", 120),
     vouchers: str(f, "vouchers", 500),
     evidence: str(f, "evidence", 1000),
@@ -158,6 +169,17 @@ export async function endorse(f: FormData) {
     if (error && error.code !== "23505") throw new Error("Could not endorse: the application may already be approved.");
     await notifyIfApproved(id);
   }
+  revalidatePath("/applications");
+}
+
+/** Faculty: "this is my student". Approves immediately (enforced in the database). */
+export async function endorseAsSupervisor(f: FormData) {
+  const { supabase, isFaculty } = await requireVerified();
+  if (!isFaculty) throw new Error("Only verified faculty can approve their students.");
+  const id = String(f.get("id"));
+  const { error } = await supabase.rpc("endorse_as_supervisor", { req: id });
+  if (error) throw new Error(error.message);
+  await notifyIfApproved(id);
   revalidatePath("/applications");
 }
 

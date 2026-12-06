@@ -1,18 +1,19 @@
 import { requireVerified } from "@/lib/auth";
 import { ENDORSEMENTS_NEEDED, PROGRAMS } from "@/lib/constants";
-import { endorse, reviewRequest } from "@/app/actions";
+import { endorse, endorseAsSupervisor, reviewRequest } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import type { PendingApplication } from "@/lib/types";
 
 export const metadata = { title: "Applications" };
 
 export default async function ApplicationsPage() {
-  const { supabase, profile, isAdmin } = await requireVerified();
+  const { supabase, profile, isAdmin, isFaculty } = await requireVerified();
   const { data } = await supabase.rpc("pending_applications");
   const apps = (data ?? []) as PendingApplication[];
 
   // People from my lab or my batch first: they're the ones I'm most likely to recognise.
   const rank = (a: PendingApplication) =>
+    (a.names_me_as_supervisor ? -10 : 0) +
     (profile?.pi_name && a.pi_name && a.pi_name.toLowerCase() === profile.pi_name.toLowerCase() ? 0 : 2) +
     (profile?.batch_year && a.batch_year && Math.abs(a.batch_year - profile.batch_year) <= 1 ? 0 : 1);
   apps.sort((a, b) => rank(a) - rank(b));
@@ -27,8 +28,9 @@ export default async function ApplicationsPage() {
       <div>
         <h1 className="text-2xl font-bold">Applications to join</h1>
         <p className="text-sm text-stone-600">
-          Vouch only for people you know were at RGCB. An application is approved automatically when{" "}
-          {ENDORSEMENTS_NEEDED} members endorse it{isAdmin ? ", or when you approve it as a moderator" : ""}.
+          Vouch for everyone you know was at RGCB; there&apos;s no limit on how many people you can endorse. An
+          application is approved when {ENDORSEMENTS_NEEDED} members endorse it, when the applicant&apos;s PI confirms them
+          {isAdmin ? ", or when you approve it as a moderator" : ""}. Faculty applications are approved by moderators.
         </p>
       </div>
 
@@ -45,12 +47,16 @@ export default async function ApplicationsPage() {
                   <div className="space-y-1 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-base font-semibold">{a.full_name}</h2>
-                      {sameLab && <span className="chip-brand">Your lab / batch</span>}
+                      {a.names_me_as_supervisor
+                        ? <span className="chip bg-amber-100 text-amber-800">Names you as supervisor</span>
+                        : sameLab && <span className="chip-brand">Your lab / batch</span>}
+                      {a.program === "faculty" && <span className="chip">Faculty: moderator approval</span>}
                     </div>
                     <p>
                       {PROGRAMS[a.program]}
                       {a.batch_year ? ` · ${a.batch_year}${a.end_year ? `–${a.end_year}` : "–present"}` : ""}
-                      {a.pi_name ? ` · ${a.pi_name} lab` : ""}{a.division ? ` · ${a.division}` : ""}
+                      {a.pi_name ? ` · ${a.pi_name} lab` : ""}{a.supervisor_id ? " ✓" : ""}
+                      {a.division ? ` · ${a.division}` : ""}
                     </p>
                     {a.vouchers && <p><span className="text-stone-500">Can vouch:</span> {a.vouchers}</p>}
                     {a.evidence && <p className="whitespace-pre-line text-stone-700">{a.evidence}</p>}
@@ -71,6 +77,14 @@ export default async function ApplicationsPage() {
                       {a.endorsers.length > 0 && ` · ${a.endorsers.join(", ")}`}
                     </p>
                   </div>
+                  {isFaculty && a.program !== "faculty" && (!a.supervisor_id || a.names_me_as_supervisor) && (
+                    <form action={endorseAsSupervisor}>
+                      <input type="hidden" name="id" value={a.id} />
+                      <button className="btn w-full bg-amber-600 hover:bg-amber-700">
+                        {a.names_me_as_supervisor ? "Confirm my student: approve" : "This is my student: approve"}
+                      </button>
+                    </form>
+                  )}
                   <form action={endorse}>
                     <input type="hidden" name="id" value={a.id} />
                     {a.endorsed_by_me ? (

@@ -2,13 +2,16 @@
 import { useActionState, useState } from "react";
 import { submitJoinRequest } from "@/app/actions";
 import { DIVISIONS, PROGRAMS } from "@/lib/constants";
-import type { JoinRequest } from "@/lib/types";
+import type { FacultyEntry, JoinRequest } from "@/lib/types";
 import { AvatarInput } from "@/components/AvatarInput";
 
-export function JoinForm({ email, defaultName, previous }:
-  { email: string; defaultName: string; previous: JoinRequest | null }) {
+export function JoinForm({ email, defaultName, previous, faculty }:
+  { email: string; defaultName: string; previous: JoinRequest | null; faculty: FacultyEntry[] }) {
   const [state, action, busy] = useActionState(submitJoinRequest, {});
   const [name, setName] = useState(previous?.full_name ?? defaultName);
+  const [program, setProgram] = useState<string>(previous?.program ?? "");
+  const [supervisor, setSupervisor] = useState(previous?.supervisor_id ?? "");
+  const isFaculty = program === "faculty";
 
   return (
     <form action={action} className="card space-y-5">
@@ -27,7 +30,7 @@ export function JoinForm({ email, defaultName, previous }:
         </div>
         <div>
           <label className="label" htmlFor="program">Your role at RGCB</label>
-          <select id="program" name="program" required className="input" defaultValue={previous?.program ?? ""}>
+          <select id="program" name="program" required className="input" value={program} onChange={(e) => setProgram(e.target.value)}>
             <option value="" disabled>Select…</option>
             {Object.entries(PROGRAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
@@ -47,10 +50,36 @@ export function JoinForm({ email, defaultName, previous }:
           <input id="end_year" name="end_year" type="number" min={1990} max={2100} className="input"
             defaultValue={previous?.end_year ?? ""} />
         </div>
-        <div className="sm:col-span-2">
-          <label className="label" htmlFor="pi_name">PI / Lab</label>
-          <input id="pi_name" name="pi_name" className="input" placeholder="Dr. …" defaultValue={previous?.pi_name ?? ""} />
-        </div>
+        {isFaculty ? (
+          <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
+            Faculty accounts can approve their own students, so moderators verify every faculty application
+            personally. Member endorsements help, but they don&apos;t approve a faculty application on their own.
+          </p>
+        ) : (
+          <>
+            {faculty.length > 0 && (
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="supervisor_id">Your PI / supervisor</label>
+                <select id="supervisor_id" name="supervisor_id" className="input" value={supervisor}
+                  onChange={(e) => setSupervisor(e.target.value)}>
+                  <option value="">Not listed / not applicable</option>
+                  {faculty.map((x) => (
+                    <option key={x.id} value={x.id}>{x.full_name}{x.division ? ` (${x.division})` : ""}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-stone-500">
+                  These faculty are already members. If you pick yours, they can approve you directly.
+                </p>
+              </div>
+            )}
+            {!supervisor && (
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="pi_name">PI / Lab{faculty.length > 0 ? " (if not listed above)" : ""}</label>
+                <input id="pi_name" name="pi_name" className="input" placeholder="Dr. …" defaultValue={previous?.pi_name ?? ""} />
+              </div>
+            )}
+          </>
+        )}
         <div className="sm:col-span-2">
           <label className="label" htmlFor="vouchers">Who at RGCB can vouch for you?</label>
           <input id="vouchers" name="vouchers" maxLength={500} className="input" defaultValue={previous?.vouchers ?? ""}

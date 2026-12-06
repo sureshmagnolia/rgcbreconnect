@@ -30,7 +30,15 @@ PhD scholars, MSc graduates, postdocs, project staff and former scientists.
    listed first. Members never see an applicant's email. When the **3rd** endorsement lands, a database trigger
    approves the request and creates the profile. Endorsers can withdraw while an application is pending.
    **Admins** can approve immediately, or reject with a note. The applicant can then re-apply.
-4. If Resend is configured, the applicant gets a welcome email.
+   Members can endorse **any number of applicants**, but only once per applicant.
+4. **Faculty approve their own students.** Applicants pick their PI from the list of verified faculty.
+   That PI's endorsement approves them instantly. A faculty member can also click **"This is my student"** on an
+   applicant who didn't pick a listed supervisor (for example, because the PI joined later). Faculty can't claim an
+   applicant who named a different supervisor. Every supervisor approval is recorded as "Approved by supervisor …".
+5. **Faculty applications** (current or former faculty/scientists) are **never** auto-approved, because faculty
+   accounts carry approval power. A moderator approves them; member endorsements are shown as supporting evidence.
+   Members can't change their own role, so nobody can make themselves faculty.
+6. If Resend is configured, the applicant gets a welcome email.
 
 Bootstrapping: before any members exist, the admins approve the first members directly.
 To change the threshold, edit `endorsement_threshold()` in SQL and `ENDORSEMENTS_NEEDED` in `src/lib/constants.ts`.
@@ -56,8 +64,8 @@ a moderator, an anonymous visitor, an attempt to raise one's own status, and a d
 
 ## Zero-cost setup (about 30 minutes)
 
-1. **Supabase** (free tier): create a project, then run `supabase/migrations/0001_init.sql` and then
-   `0002_endorsements_avatars.sql` in the SQL editor.
+1. **Supabase** (free tier): create a project, then run the files in `supabase/migrations/` in order
+   (`0001`, `0002`, `0003`) in the SQL editor.
 2. **Auth**: under Supabase → Authentication → Providers, enable **Google** using an OAuth client from Google Cloud Console.
    Turn the Email provider **off**.
    Add `https://YOUR-DOMAIN/auth/callback` to the redirect URLs.

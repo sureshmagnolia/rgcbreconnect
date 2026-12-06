@@ -45,6 +45,7 @@ export interface JoinRequest {
   reviewer_note: string | null;
   photo: string | null;
   vouchers: string | null;
+  supervisor_id: string | null;
   created_at: string;
 }
 
@@ -64,6 +65,15 @@ export interface PendingApplication {
   endorsement_count: number;
   endorsed_by_me: boolean;
   endorsers: string[];
+  supervisor_id: string | null;
+  supervisor_name: string | null;
+  names_me_as_supervisor: boolean;
+}
+
+export interface FacultyEntry {
+  id: string;
+  full_name: string;
+  division: string | null;
 }
 
 export interface Opportunity {

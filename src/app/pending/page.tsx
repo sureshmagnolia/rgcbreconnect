@@ -39,7 +39,9 @@ export default async function PendingPage() {
           {n > 0 && <p className="text-xs text-stone-500">Vouched for by {endorsers.map((e) => e.endorser).join(", ")}</p>}
         </div>
         <p className="mt-4 text-xs text-stone-500">
-          You&apos;ll get access as soon as {ENDORSEMENTS_NEEDED} members vouch for you, or a moderator approves you.
+          {pending.program === "faculty"
+            ? "Faculty applications are verified by a moderator. Endorsements from members help them decide."
+            : `You'll get access as soon as ${ENDORSEMENTS_NEEDED} members vouch for you${pending.supervisor_id ? `, ${pending.pi_name} confirms you as their student` : ""}, or a moderator approves you.`}
           Refresh this page to check.
         </p>
       </div>

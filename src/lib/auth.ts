@@ -6,7 +6,7 @@ import type { JoinRequest, Profile } from "./types";
 export async function getViewer() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { supabase, user: null, profile: null, isAdmin: false, isVerified: false, pending: null };
+  if (!user) return { supabase, user: null, profile: null, isAdmin: false, isVerified: false, isFaculty: false, pending: null };
 
   const [{ data: profile }, { data: admin }, { data: pending }] = await Promise.all([
     supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle<Profile>(),
@@ -16,7 +16,8 @@ export async function getViewer() {
   ]);
   const isAdmin = !!admin;
   const isVerified = isAdmin || profile?.status === "verified";
-  return { supabase, user, profile, isAdmin, isVerified, pending };
+  const isFaculty = profile?.status === "verified" && profile.program === "faculty";
+  return { supabase, user, profile, isAdmin, isVerified, isFaculty, pending };
 }
 
 /** Gate for member-only pages: signed in AND verified by a moderator. */

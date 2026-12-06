@@ -5,7 +5,7 @@ export const PROGRAMS: Record<Program, string> = {
   msc: "MSc Biotechnology",
   postdoc: "Postdoc",
   project_fellow: "Project Fellow / Staff",
-  faculty: "Former Faculty / Scientist",
+  faculty: "Faculty / Scientist (current or former)",
   staff: "Technical / Admin Staff",
   other: "Other",
 };
