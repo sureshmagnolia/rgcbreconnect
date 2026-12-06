@@ -48,6 +48,8 @@ export interface JoinRequest {
   vouchers: string | null;
   supervisor_id: string | null;
   scientist_id?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
   created_at: string;
 }
 

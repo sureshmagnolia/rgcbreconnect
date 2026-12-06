@@ -54,6 +54,12 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
   const photo = str(f, "photo", 40_000);
   if (!isSmallImage(photo)) return { error: "That photo could not be processed. Please try another." };
 
+  const PHONE = /^\+?[0-9][0-9 ()-]{6,19}$/;
+  const phone = str(f, "phone", 20);
+  const whatsapp = f.get("whatsapp_same") === "on" ? phone : str(f, "whatsapp", 20);
+  if (phone && !PHONE.test(phone)) return { error: "Mobile number should look like +91 98765 43210." };
+  if (whatsapp && !PHONE.test(whatsapp)) return { error: "WhatsApp number should look like +91 98765 43210." };
+
   // PI picked from the scientist list. The database fills the PI's name and links them as
   // supervisor if they're a verified faculty member; a typed name is kept as plain text.
   const sid = str(f, "scientist_id", 40);
@@ -72,6 +78,8 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
     end_year: year(f, "end_year"),
     pi_name: str(f, "pi_name", 120),
     scientist_id,
+    phone,
+    whatsapp,
     division: str(f, "division", 120),
     vouchers: str(f, "vouchers", 500),
     evidence: str(f, "evidence", 1000),

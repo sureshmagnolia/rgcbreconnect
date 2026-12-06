@@ -12,6 +12,7 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
   const [name, setName] = useState(previous?.full_name ?? defaultName);
   const [program, setProgram] = useState<string>(previous?.program ?? "");
   const isFaculty = program === "faculty";
+  const [sameWa, setSameWa] = useState(!previous?.whatsapp || previous.whatsapp === previous.phone);
 
   return (
     <form action={action} className="card space-y-5">
@@ -68,6 +69,25 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
             </p>
           </div>
         )}
+        <div>
+          <label className="label" htmlFor="phone">Mobile number <span className="font-normal text-stone-400">(optional)</span></label>
+          <input id="phone" name="phone" type="tel" inputMode="tel" maxLength={20} className="input"
+            defaultValue={previous?.phone ?? ""} placeholder="+91 98765 43210" />
+        </div>
+        <div>
+          <label className="label" htmlFor="whatsapp">WhatsApp number <span className="font-normal text-stone-400">(optional)</span></label>
+          {sameWa
+            ? <p className="input bg-stone-50 text-stone-500">Same as mobile</p>
+            : <input id="whatsapp" name="whatsapp" type="tel" inputMode="tel" maxLength={20} className="input"
+                defaultValue={previous?.whatsapp ?? ""} placeholder="+91 98765 43210" />}
+          <label className="mt-1 flex items-center gap-2 text-sm">
+            <input type="checkbox" name="whatsapp_same" checked={sameWa} onChange={(e) => setSameWa(e.target.checked)} />
+            WhatsApp is on my mobile number
+          </label>
+        </div>
+        <p className="-mt-2 text-xs text-stone-500 sm:col-span-2">
+          Include the country code. Only moderators see these numbers; after you join you choose whether members can see them.
+        </p>
         <div className="sm:col-span-2">
           <label className="label" htmlFor="vouchers">Who at RGCB can vouch for you?</label>
           <input id="vouchers" name="vouchers" maxLength={500} className="input" defaultValue={previous?.vouchers ?? ""}
