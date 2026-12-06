@@ -1,7 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { updateProfile } from "@/app/actions";
-import { DIVISIONS, PROGRAMS } from "@/lib/constants";
+import { PROGRAMS } from "@/lib/constants";
 import type { Profile, Scientist } from "@/lib/types";
 import { PiPicker } from "@/components/PiPicker";
 import { AvatarInput } from "@/components/AvatarInput";
@@ -36,9 +36,9 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists }:
           <PiPicker scientists={scientists} label="PI / Lab" defaultName={p.pi_name} />
         </div>
         <div>
-          <label className="label" htmlFor="division">Division</label>
-          <input id="division" name="division" list="divs" defaultValue={p.division ?? ""} className="input" />
-          <datalist id="divs">{DIVISIONS.map((d) => <option key={d} value={d} />)}</datalist>
+          <label className="label" htmlFor="division">Research division</label>
+          <input id="division" name="division" maxLength={120} defaultValue={p.division ?? ""} className="input"
+            placeholder="e.g. Cancer Research, Neurobiology" />
         </div>
         <Field name="thesis_title" label="Thesis / project title" d={p.thesis_title} span />
       </section>

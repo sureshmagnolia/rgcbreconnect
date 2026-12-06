@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireVerified } from "@/lib/auth";
-import { DIVISIONS, PROGRAMS } from "@/lib/constants";
+import { PROGRAMS } from "@/lib/constants";
 import { ProfileCard } from "@/components/ProfileCard";
 import type { Profile } from "@/lib/types";
 import { loadScientists } from "@/lib/scientists";
@@ -22,7 +22,9 @@ export default async function Directory({ searchParams }: { searchParams: Promis
   let query = supabase.from("profiles").select("*", { count: "exact" });
   if (sp.q) query = query.textSearch("search", sp.q, { type: "websearch", config: "english" });
   if (sp.program && sp.program in PROGRAMS) query = query.eq("program", sp.program);
-  if (sp.division) query = query.eq("division", sp.division);
+  // Division is free text (new divisions appear over time), so match any part of it.
+  const division = sp.division?.replace(/[%_\\]/g, "").trim();
+  if (division) query = query.ilike("division", `%${division}%`);
   // "Dr. Ruby John Anto" should also find profiles that typed "Ruby John Anto".
   const pi = sp.pi?.replace(/^\s*((professor|prof|dr)\.?\s+)+/i, "").replace(/[%_\\]/g, "").trim();
   if (pi) query = query.ilike("pi_name", `%${pi}%`);
@@ -73,10 +75,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
           </div>
           <div>
             <label className="label" htmlFor="division">Division</label>
-            <select id="division" name="division" defaultValue={sp.division ?? ""} className="input">
-              <option value="">Any</option>
-              {DIVISIONS.map((d) => <option key={d}>{d}</option>)}
-            </select>
+            <input id="division" name="division" defaultValue={sp.division} className="input" placeholder="e.g. Cancer" />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>

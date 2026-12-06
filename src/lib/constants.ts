@@ -11,19 +11,6 @@ export const PROGRAMS: Record<Program, string> = {
 };
 
 // Editable list. Free text is also accepted, so this only drives filter chips.
-export const DIVISIONS = [
-  "Cancer Research",
-  "Pathogen Biology",
-  "Neurobiology",
-  "Plant Biotechnology & Disease Biology",
-  "Cardiovascular & Diabetes Biology",
-  "Reproductive Biology",
-  "Chemical Biology",
-  "Molecular Diagnostics",
-  "Transdisciplinary Biology",
-  "Other",
-];
-
 export const OPPORTUNITY_TYPES: Record<OpportunityType, string> = {
   phd: "PhD position",
   postdoc: "Postdoc / Fellowship",

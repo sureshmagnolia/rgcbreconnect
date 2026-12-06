@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { submitJoinRequest } from "@/app/actions";
-import { DIVISIONS, PROGRAMS } from "@/lib/constants";
+import { PROGRAMS } from "@/lib/constants";
 import type { JoinRequest, Scientist } from "@/lib/types";
 import { PiPicker } from "@/components/PiPicker";
 import { AvatarInput } from "@/components/AvatarInput";
@@ -37,8 +37,8 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
         </div>
         <div>
           <label className="label" htmlFor="division">Research division</label>
-          <input id="division" name="division" list="divisions" className="input" defaultValue={previous?.division ?? ""} />
-          <datalist id="divisions">{DIVISIONS.map((d) => <option key={d} value={d} />)}</datalist>
+          <input id="division" name="division" maxLength={120} className="input" defaultValue={previous?.division ?? ""}
+            placeholder="e.g. Cancer Research, Neurobiology" />
         </div>
         <div>
           <label className="label" htmlFor="batch_year">Year you joined</label>
