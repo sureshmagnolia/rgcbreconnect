@@ -8,13 +8,15 @@ const FEATURES = [
   ["Private by default", "Every member is vouched for by three alumni or a moderator. Emails stay hidden; people reach you through a message relay."],
 ];
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  const { deleted } = await searchParams;
   const supabase = await createClient();
   const { data } = await supabase.rpc("community_stats");
   const stats = data?.[0] as { members: number; countries: number; open_opportunities: number } | undefined;
 
   return (
     <div className="space-y-14">
+      {deleted && <p className="card bg-brand-50 text-sm">Your account and all its data have been deleted.</p>}
       <section className="grid gap-8 md:grid-cols-[1.4fr_1fr] md:items-center">
         <div>
           <p className="chip-brand mb-4">Independent alumni initiative</p>

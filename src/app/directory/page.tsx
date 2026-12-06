@@ -10,7 +10,11 @@ const PAGE = 30;
 type SP = Record<string, string | undefined>;
 
 export default async function Directory({ searchParams }: { searchParams: Promise<SP> }) {
-  const sp = await searchParams;
+  const raw = await searchParams;
+  // Cap every filter's length; values are passed to PostgREST as parameters, never as SQL.
+  const sp: SP = Object.fromEntries(
+    Object.entries(raw).filter(([, v]) => typeof v === "string").map(([k, v]) => [k, v!.slice(0, 100)]),
+  );
   const { supabase } = await requireVerified();
   const page = Math.max(1, Number(sp.page) || 1);
 
@@ -19,12 +23,12 @@ export default async function Directory({ searchParams }: { searchParams: Promis
   if (sp.program && sp.program in PROGRAMS) query = query.eq("program", sp.program);
   if (sp.division) query = query.eq("division", sp.division);
   if (sp.pi) query = query.ilike("pi_name", `%${sp.pi}%`);
-  if (sp.batch) query = query.eq("batch_year", Number(sp.batch));
+  if (sp.batch && /^\d{4}$/.test(sp.batch)) query = query.eq("batch_year", Number(sp.batch));
   if (sp.country) query = query.ilike("country", sp.country);
   if (sp.city) query = query.ilike("city", `%${sp.city}%`);
   if (sp.refer) query = query.eq("can_refer", true);
   if (sp.mentor) query = query.eq("mentor_applications", true);
-  if (sp.relocation) query = query.contains("mentor_relocation", [sp.relocation]);
+  if (sp.relocation) query = query.contains("mentor_relocation", [sp.relocation.replace(/[{}",\\]/g, "")]);
   if (!sp.roster) query = query.eq("status", "verified");
 
   const { data, count, error } = await query
@@ -109,7 +113,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
           <h1 className="text-2xl font-bold">Alumni directory</h1>
           <span className="text-sm text-stone-500">{count ?? 0} people</span>
         </div>
-        {error && <p className="text-sm text-red-600">Search error: {error.message}</p>}
+        {error && <p className="text-sm text-red-600">That search couldn&apos;t be run. Try simpler words.</p>}
         {people.length === 0 ? (
           <p className="card text-stone-500">No one matches these filters yet.</p>
         ) : (

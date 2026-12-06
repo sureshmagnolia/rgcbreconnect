@@ -1,0 +1,10 @@
+# Free automatic security updates: GitHub opens pull requests when a dependency has a fix.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

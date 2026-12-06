@@ -1,10 +1,23 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { buildCsp } from "@/lib/security";
 
 const PROTECTED = ["/directory", "/members", "/opportunities", "/profile", "/admin", "/applications", "/join", "/pending"];
 
 export async function updateSession(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const nonce = btoa(crypto.randomUUID());
+  const csp = buildCsp(nonce);
+
+  // Rebuilt whenever Supabase refreshes cookies, so the forwarded request carries both
+  // the fresh session and the CSP nonce (which Next.js reads to tag its own scripts).
+  const next = () => {
+    const headers = new Headers(request.headers);
+    headers.set("x-nonce", nonce);
+    headers.set("content-security-policy", csp);
+    return NextResponse.next({ request: { headers } });
+  };
+
+  let response = next();
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -13,20 +26,23 @@ export async function updateSession(request: NextRequest) {
         getAll: () => request.cookies.getAll(),
         setAll: (list) => {
           list.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
+          response = next();
           list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
     },
   );
 
+  // getUser() validates the session with Supabase Auth (getSession() would trust the cookie).
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
   if (!user && PROTECTED.some((p) => path === p || path.startsWith(p + "/"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = "";
     url.searchParams.set("next", path);
-    return NextResponse.redirect(url);
+    response = NextResponse.redirect(url);
   }
+  response.headers.set("content-security-policy", csp);
   return response;
 }

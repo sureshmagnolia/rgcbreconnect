@@ -27,6 +27,15 @@ const url = (f: FormData, k: string) => {
 
 export type FormState = { error?: string; ok?: string };
 
+/** Never show raw database errors to users; log them server-side instead. */
+function friendly(error: { code?: string; message: string }, context: string): string {
+  if (error.code === "P0429") return "Daily limit reached. Please try again tomorrow.";
+  if (error.code === "23505") return "That already exists.";
+  if (error.code === "23514") return "Some fields are too long or not in the right format. Please check and try again.";
+  console.error(`[${context}]`, error.code, error.message);
+  return "Something went wrong. Please try again.";
+}
+
 // ─── Apply to join ───
 // The email is always the Google-verified address of the signed-in user, never a typed one.
 export async function submitJoinRequest(_: FormState, f: FormData): Promise<FormState> {
@@ -68,7 +77,7 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
     email: user.email,
   });
   if (error) {
-    return { error: error.code === "23505" ? "You already have an application awaiting review." : error.message };
+    return { error: error.code === "23505" ? "You already have an application awaiting review." : friendly(error, "join") };
   }
   redirect("/pending");
 }
@@ -105,11 +114,11 @@ export async function updateProfile(_: FormState, f: FormData): Promise<FormStat
     can_refer: f.get("can_refer") === "on",
     avatar,
   }).eq("id", profile.id);
-  if (error) return { error: error.message };
+  if (error) return { error: friendly(error, "profile") };
 
   const { error: cErr } = await supabase.from("profile_contacts")
     .upsert({ profile_id: profile.id, show_email: f.get("show_email") === "on" }, { onConflict: "profile_id" });
-  if (cErr) return { error: cErr.message };
+  if (cErr) return { error: friendly(cErr, "profile_contacts") };
 
   revalidatePath("/directory");
   revalidatePath(`/members/${profile.id}`);
@@ -132,7 +141,7 @@ export async function createOpportunity(_: FormState, f: FormData): Promise<Form
     deadline: deadline && /^\d{4}-\d{2}-\d{2}$/.test(deadline) ? deadline : null,
     can_refer: f.get("can_refer") === "on",
   });
-  if (error) return { error: error.message };
+  if (error) return { error: friendly(error, "opportunity") };
   revalidatePath("/opportunities");
   redirect("/opportunities");
 }
@@ -178,7 +187,7 @@ export async function endorseAsSupervisor(f: FormData) {
   if (!isFaculty) throw new Error("Only verified faculty can approve their students.");
   const id = String(f.get("id"));
   const { error } = await supabase.rpc("endorse_as_supervisor", { req: id });
-  if (error) throw new Error(error.message);
+  if (error) { friendly(error, "supervisor"); throw new Error("Could not approve this applicant."); }
   await notifyIfApproved(id);
   revalidatePath("/applications");
 }
@@ -191,7 +200,7 @@ export async function reviewRequest(f: FormData) {
     approve: f.get("decision") === "approve",
     note: str(f, "note", 500),
   });
-  if (error) throw new Error(error.message);
+  if (error) { friendly(error, "review"); throw new Error("Could not record the decision."); }
   await notifyIfApproved(id);
   revalidatePath("/applications");
 }
@@ -202,7 +211,7 @@ export async function reviewRequest(f: FormData) {
 export async function sendContact(_: FormState, f: FormData): Promise<FormState> {
   const { supabase, user, profile } = await requireVerified();
   const to_profile = String(f.get("to_profile"));
-  const subject = str(f, "subject", 150), message = str(f, "message", 3000);
+  const subject = str(f, "subject", 150)?.replace(/[\r\n]+/g, " ") ?? null, message = str(f, "message", 3000);
   if (!subject || !message || message.length < 10) return { error: "Add a subject and a message of at least 10 characters." };
   if (to_profile === profile?.id) return { error: "You cannot message yourself." };
 
@@ -214,7 +223,7 @@ export async function sendContact(_: FormState, f: FormData): Promise<FormState>
 
   const { data: row, error } = await supabase.from("contact_requests")
     .insert({ from_user: user.id, to_profile, subject, message }).select("id").single();
-  if (error) return { error: error.message };
+  if (error) return { error: friendly(error, "contact") };
 
   if (!process.env.RESEND_API_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY)
     return { ok: "Message saved. (Email relay not configured yet; a moderator will forward it.)" };
@@ -234,4 +243,24 @@ export async function sendContact(_: FormState, f: FormData): Promise<FormState>
   if (!sent) return { ok: "Message saved, but the email could not be sent. A moderator will follow up." };
   await admin.from("contact_requests").update({ delivered_at: new Date().toISOString() }).eq("id", row.id);
   return { ok: "Message sent. Their reply will come straight to your email." };
+}
+
+// ─── Delete my account (data-protection right to erasure) ───
+export async function deleteMyAccount(_: FormState, f: FormData): Promise<FormState> {
+  const { supabase, user, profile } = await getViewer();
+  if (!user) redirect("/login");
+  if (String(f.get("confirm")).trim().toUpperCase() !== "DELETE") return { error: 'Type DELETE to confirm.' };
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { error: "Account deletion isn't configured yet. Please contact a moderator." };
+
+  const admin = createAdminClient();
+  // Profile first (its contacts, received messages cascade), then the login itself
+  // (applications, endorsements, posts and sent messages cascade from auth.users).
+  if (profile) {
+    const { error } = await admin.from("profiles").delete().eq("id", profile.id).eq("user_id", user.id);
+    if (error) return { error: friendly(error, "delete_profile") };
+  }
+  const { error } = await admin.auth.admin.deleteUser(user.id);
+  if (error) { console.error("[delete_user]", error.message); return { error: "Could not delete your login. Please contact a moderator." }; }
+  await supabase.auth.signOut();
+  redirect("/?deleted=1");
 }

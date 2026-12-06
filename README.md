@@ -47,6 +47,10 @@ To change the threshold, edit `endorsement_threshold()` in SQL and `ENDORSEMENTS
 limits to 40 KB and to WebP or JPEG, so they get the same row-level security as the rest of the profile.
 They need no storage bucket and are never public. 2,000 members use roughly 20–30 MB.
 
+## Security
+
+See **[SECURITY.md](SECURITY.md)** for the full threat model and the **dashboard checklist to complete before launch**.
+
 ## Privacy model (enforced in Postgres, not just the UI)
 
 - `profiles`: only **verified** members, moderators and the owner can read them.
@@ -65,7 +69,7 @@ a moderator, an anonymous visitor, an attempt to raise one's own status, and a d
 ## Zero-cost setup (about 30 minutes)
 
 1. **Supabase** (free tier): create a project, then run the files in `supabase/migrations/` in order
-   (`0001`, `0002`, `0003`) in the SQL editor.
+   (`0001` → `0004`) in the SQL editor.
 2. **Auth**: under Supabase → Authentication → Providers, enable **Google** using an OAuth client from Google Cloud Console.
    Turn the Email provider **off**.
    Add `https://YOUR-DOMAIN/auth/callback` to the redirect URLs.
