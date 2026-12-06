@@ -7,6 +7,7 @@ import { deleteComment, deletePost } from "@/app/social-actions";
 import type { FeedPost } from "@/lib/types";
 import { Reactions } from "./Reactions";
 import { CommentForm } from "./CommentForm";
+import { ReportButton } from "./ReportButton";
 
 export function PostCard({ post, me, isAdmin, allComments = false }:
   { post: FeedPost; me: string; isAdmin: boolean; allComments?: boolean }) {
@@ -17,7 +18,7 @@ export function PostCard({ post, me, isAdmin, allComments = false }:
 
   return (
     <article className={`card space-y-3 ${post.kind === "wish" ? "bg-gradient-to-br from-amber-50 to-white" : ""}`}>
-      <header className="flex items-start gap-3">
+      <header className="flex flex-wrap items-start gap-3">
         <Link href={post.author ? `/members/${post.author.id}` : "#"}><Avatar src={post.author?.avatar} name={name} size={40} /></Link>
         <div className="min-w-0 flex-1 text-sm">
           <p>
@@ -39,6 +40,7 @@ export function PostCard({ post, me, isAdmin, allComments = false }:
             <button className="text-xs text-stone-400 hover:text-red-600" title="Delete post">Delete</button>
           </form>
         )}
+        {post.author_id !== me && <ReportButton target="post" id={post.id} />}
       </header>
 
       <p className="whitespace-pre-line break-words text-stone-800">{post.body}</p>
@@ -76,6 +78,7 @@ export function PostCard({ post, me, isAdmin, allComments = false }:
                     <button className="ml-2 text-xs text-stone-400 hover:text-red-600">delete</button>
                   </form>
                 )}
+                {c.author_id !== me && <ReportButton target="comment" id={c.id} />}
               </div>
             </li>
           ))}

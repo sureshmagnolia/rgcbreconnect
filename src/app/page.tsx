@@ -21,6 +21,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       {deleted && <p className="card bg-brand-50 text-sm">Your account and all its data have been deleted.</p>}
       <section className="grid gap-8 md:grid-cols-[1.4fr_1fr] md:items-center">
         <div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG logo */}
+          <img src="/logo.svg" alt="RGCB ReConnect" width={150} height={167} className="mb-4" />
           <p className="chip-brand mb-4">Independent alumni initiative</p>
           <h1 className="text-4xl font-bold tracking-tight text-stone-900 md:text-5xl">
             Your RGCB lab family, <span className="text-brand-600">wherever the science took you.</span>

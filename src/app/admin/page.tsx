@@ -6,6 +6,8 @@ import { Avatar } from "@/components/Avatar";
 import {
   adminDeleteScientist, adminImportScientists, adminSaveScientist, adminSetProgram, adminSetStatus, superSetAdminRole,
 } from "@/app/admin-actions";
+import { adminResolveReport } from "@/app/community-actions";
+import { deleteComment, deletePost } from "@/app/social-actions";
 import type { FacultyEntry } from "@/lib/types";
 import type { Profile } from "@/lib/types";
 
@@ -26,7 +28,7 @@ const ACTION_LABEL: Record<string, string> = {
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const tab = ["members", "scientists", "admins", "audit"].includes(sp.tab ?? "") ? sp.tab! : "members";
+  const tab = ["members", "reports", "scientists", "admins", "audit"].includes(sp.tab ?? "") ? sp.tab! : "members";
   const { supabase, user, isSuperAdmin } = await requireAdmin();
   const { data: adminRows } = await supabase.from("admins").select("user_id, role, created_at");
   const adminRole = new Map((adminRows ?? []).map((a) => [a.user_id, a.role as string]));
@@ -42,7 +44,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
         <nav className="-mx-1 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-stone-100 p-1 text-sm whitespace-nowrap">
-          {[["members", "Members"], ["scientists", "Scientists"], ["admins", "Admins"], ["audit", "Audit log"]].map(([k, l]) => (
+          {[["members", "Members"], ["reports", "Reports"], ["scientists", "Scientists"], ["admins", "Admins"], ["audit", "Audit log"]].map(([k, l]) => (
             <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
           ))}
           <Link href="/applications" className="rounded-md px-3 py-1.5 text-stone-600">Applications →</Link>
@@ -52,6 +54,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {sp.ok && <p className="rounded-md bg-brand-50 p-3 text-sm text-brand-900">{sp.ok}</p>}
 
       {tab === "members" && <Members sp={sp} adminRole={adminRole} isSuperAdmin={isSuperAdmin} />}
+      {tab === "reports" && <Reports />}
       {tab === "scientists" && <Scientists sp={sp} />}
       {tab === "admins" && <Admins sp={sp} adminRows={adminRows ?? []} isSuperAdmin={isSuperAdmin} me={user.id} />}
       {tab === "audit" && <Audit />}
@@ -183,6 +186,58 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p className="text-xs text-stone-500">There must always be at least one super admin. Keep the admin team small, and make sure every admin uses 2-factor login on their Google account.</p>
           </div>
         ) : <p className="text-sm text-stone-500">Only super admins can add or remove admins.</p>}
+      </section>
+    );
+  }
+
+  async function Reports() {
+    const { data } = await supabase.from("reports").select("id, reason, status, created_at, reporter_id, post_id, comment_id")
+      .order("status").order("created_at", { ascending: false }).limit(50);
+    const rows = data ?? [];
+    const postIds = rows.map((r) => r.post_id).filter(Boolean) as string[];
+    const commentIds = rows.map((r) => r.comment_id).filter(Boolean) as string[];
+    const [{ data: posts }, { data: comments }] = await Promise.all([
+      postIds.length ? supabase.from("posts").select("id, body, author_id").in("id", postIds) : Promise.resolve({ data: [] }),
+      commentIds.length ? supabase.from("comments").select("id, body, author_id, post_id").in("id", commentIds) : Promise.resolve({ data: [] }),
+    ]);
+    const postMap = new Map((posts ?? []).map((p) => [p.id, p]));
+    const commentMap = new Map((comments ?? []).map((c) => [c.id, c]));
+    const uids = [...new Set([...rows.map((r) => r.reporter_id), ...(posts ?? []).map((p) => p.author_id), ...(comments ?? []).map((c) => c.author_id)])];
+    const { data: ps } = uids.length ? await supabase.from("profiles").select("user_id, full_name").in("user_id", uids) : { data: [] };
+    const nm = new Map((ps ?? []).map((p) => [p.user_id, p.full_name]));
+    return (
+      <section className="space-y-3">
+        <p className="text-sm text-stone-600">Posts and comments that members flagged. Remove the content if it breaks the rules, then mark the report resolved.</p>
+        {rows.length === 0 && <p className="card text-sm text-stone-500">No reports. 🎉</p>}
+        {rows.map((r) => {
+          const item = r.post_id ? postMap.get(r.post_id) : commentMap.get(r.comment_id!);
+          const link = r.post_id ? `/posts/${r.post_id}` : item && "post_id" in item ? `/posts/${item.post_id}` : null;
+          return (
+            <article key={r.id} className={`card space-y-2 text-sm ${r.status === "open" ? "border-amber-300" : "opacity-60"}`}>
+              <p><span className={`chip ${r.status === "open" ? "bg-amber-100 text-amber-800" : ""}`}>{r.status === "open" ? "Open" : "Resolved"}</span>{" "}
+                <b>{nm.get(r.reporter_id) ?? "A member"}</b> reported a {r.post_id ? "post" : "comment"} · {timeAgo(r.created_at)}</p>
+              <p className="text-stone-700">“{r.reason}”</p>
+              {item ? (
+                <blockquote className="rounded-md bg-stone-50 p-3">
+                  <span className="text-xs text-stone-500">{nm.get(item.author_id) ?? "A member"} wrote:</span>
+                  <span className="block whitespace-pre-line">{item.body.slice(0, 600)}</span>
+                </blockquote>
+              ) : <p className="text-xs text-stone-500">The content has already been deleted.</p>}
+              <div className="flex flex-wrap gap-2">
+                {link && <Link href={link} className="btn-ghost py-1 text-xs">Open</Link>}
+                {item && (
+                  <form action={r.post_id ? deletePost : deleteComment}>
+                    <input type="hidden" name="id" value={item.id} />
+                    <button className="btn-ghost py-1 text-xs text-red-700">Delete {r.post_id ? "post" : "comment"}</button>
+                  </form>
+                )}
+                {r.status === "open" && (
+                  <form action={adminResolveReport}><input type="hidden" name="id" value={r.id} /><button className="btn-ghost py-1 text-xs">Mark resolved</button></form>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </section>
     );
   }

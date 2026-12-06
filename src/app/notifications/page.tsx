@@ -29,6 +29,12 @@ export default async function Notifications() {
     endorsed: <>{name} vouched for your application 🤝</>,
     welcome: <>Welcome to RGCB ReConnect! You&apos;re now a verified member. 🎉 {n.detail ? `(${n.detail})` : ""}</>,
     birthday: <>Happy birthday from your whole RGCB family! 🎂🎉</>,
+    in_town: <>✈️ {name} is visiting your city: {n.detail}. Meet up?</>,
+    coffee: <>☕ Your coffee match this month is {name}. Say hello and fix a 20-minute chat!</>,
+    event: <>📅 {name} is going to your event “{n.detail}”</>,
+    paper: <>📄 New paper on your ORCID: “{n.detail}”. Share it as a shout-out?</>,
+    spotlight: <>🌟 You&apos;re featured as alumnus of the month: “{n.detail}”</>,
+    lab_family: <>🌳 {n.detail} from your lab family just joined ReConnect. Say welcome!</>,
   } as Record<string, React.ReactNode>)[n.kind] ?? n.kind;
 
   return (
@@ -40,7 +46,10 @@ export default async function Notifications() {
           {items.map((n) => {
             const a = n.actor_id ? who.get(n.actor_id) : null;
             const name = a?.full_name ?? (n.actor_id ? "A member" : "RGCB ReConnect");
-            const href = n.post_id ? `/posts/${n.post_id}` : n.kind === "welcome" ? "/home" : n.kind === "endorsed" ? "/pending" : "#";
+            const href = n.post_id ? `/posts/${n.post_id}`
+              : ({ welcome: "/home", endorsed: "/pending", in_town: "/community/town", event: "/community/events", spotlight: "/community/spotlight",
+                   paper: "/home#composer", birthday: "/home" } as Record<string, string>)[n.kind]
+              ?? (a && (n.kind === "coffee" || n.kind === "lab_family") ? `/members/${a.id}` : "#");
             return (
               <li key={n.id}>
                 <Link href={href} className={`flex items-start gap-3 px-4 py-3 text-sm hover:bg-stone-50 ${n.read_at ? "" : "bg-brand-50/60"}`}>

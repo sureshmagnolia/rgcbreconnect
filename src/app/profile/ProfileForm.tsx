@@ -4,6 +4,8 @@ import { updateProfile } from "@/app/actions";
 import { PROGRAMS } from "@/lib/constants";
 import type { Profile, Scientist } from "@/lib/types";
 import { PiPicker } from "@/components/PiPicker";
+import { CountryPicker } from "@/components/CountryPicker";
+import { useState } from "react";
 import { AvatarInput } from "@/components/AvatarInput";
 
 function Field({ name, label, d, type = "text", span, placeholder }:
@@ -18,9 +20,12 @@ function Field({ name, label, d, type = "text", span, placeholder }:
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-export function ProfileForm({ p, email, showEmail, birthday, scientists }:
-  { p: Profile; scientists: Scientist[]; email: string | null; showEmail: boolean; birthday: { day: number | null; month: number | null; visible: boolean } }) {
+export type Contact = { phone: string | null; whatsapp: string | null; showPhone: boolean; coffee: boolean };
+
+export function ProfileForm({ p, email, showEmail, birthday, scientists, contact }:
+  { p: Profile; scientists: Scientist[]; contact: Contact; email: string | null; showEmail: boolean; birthday: { day: number | null; month: number | null; visible: boolean } }) {
   const [state, action, busy] = useActionState(updateProfile, {});
+  const [sameWa, setSameWa] = useState(!contact.whatsapp || contact.whatsapp === contact.phone);
   return (
     <form action={action} className="space-y-6">
       <section className="card">
@@ -33,7 +38,7 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists }:
         <Field name="batch_year" label="Year joined" d={p.batch_year} type="number" />
         <Field name="end_year" label="Year left" d={p.end_year} type="number" />
         <div className="sm:col-span-2">
-          <PiPicker scientists={scientists} label="PI / Lab" defaultName={p.pi_name} />
+          <PiPicker scientists={scientists} label="PI / Lab (your lab family)" defaultId={p.scientist_id} defaultName={p.pi_name} />
         </div>
         <div>
           <label className="label" htmlFor="division">Research division</label>
@@ -48,7 +53,7 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists }:
         <Field name="current_position" label="Position" d={p.current_position} placeholder="Postdoctoral Fellow" />
         <Field name="current_org" label="Institution / company" d={p.current_org} placeholder="EMBL Heidelberg" />
         <Field name="city" label="City" d={p.city} />
-        <Field name="country" label="Country" d={p.country} />
+        <CountryPicker defaultValue={p.country} />
         <Field name="keywords" label="Research keywords & techniques (comma-separated)" d={p.keywords.join(", ")} span
           placeholder="single-cell RNA-seq, Plasmodium, CRISPR screens, flow cytometry" />
         <div className="sm:col-span-2">
@@ -90,6 +95,44 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists }:
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="birthday_visible" defaultChecked={birthday.visible} />
           Show my birthday to members (otherwise only you get a birthday greeting)
+        </label>
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">📱 Mobile & WhatsApp <span className="font-normal text-stone-500">(optional)</span></h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="phone">Mobile number</label>
+            <input id="phone" name="phone" type="tel" inputMode="tel" maxLength={20} defaultValue={contact.phone ?? ""}
+              className="input" placeholder="+91 98765 43210" />
+          </div>
+          <div>
+            <label className="label" htmlFor="whatsapp">WhatsApp number</label>
+            {sameWa ? (
+              <p className="input bg-stone-50 text-stone-500">Same as mobile</p>
+            ) : (
+              <input id="whatsapp" name="whatsapp" type="tel" inputMode="tel" maxLength={20} defaultValue={contact.whatsapp ?? ""}
+                className="input" placeholder="+91 98765 43210" />
+            )}
+            <label className="mt-1 flex items-center gap-2 text-sm">
+              <input type="checkbox" name="whatsapp_same" checked={sameWa} onChange={(e) => setSameWa(e.target.checked)} />
+              WhatsApp is on my mobile number
+            </label>
+          </div>
+        </div>
+        <p className="text-xs text-stone-500">Include the country code, e.g. +91 for India.</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="show_phone" defaultChecked={contact.showPhone} />
+          Show my numbers to verified members (otherwise only moderators can see them)
+        </label>
+      </section>
+
+      <section id="coffee" className="card scroll-mt-20 space-y-2">
+        <h2 className="font-semibold">☕ Coffee roulette</h2>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="coffee_opt_in" defaultChecked={contact.coffee} className="mt-1" />
+          <span>Pair me with a random RGCB alum for a 20-minute video chat each month. On the 1st we both get an
+            introduction email, and replying to it reaches the other person directly (so they see your email). Uncheck any time to stop.</span>
         </label>
       </section>
 

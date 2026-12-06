@@ -106,6 +106,7 @@ export async function updateProfile(_: FormState, f: FormData): Promise<FormStat
     batch_year: year(f, "batch_year"),
     end_year: year(f, "end_year"),
     pi_name: str(f, "pi_name", 120),
+    scientist_id: UUID.test(String(f.get("scientist_id") ?? "")) ? String(f.get("scientist_id")) : null,
     division: str(f, "division", 120),
     thesis_title: str(f, "thesis_title", 300),
     current_position: str(f, "current_position", 150),
@@ -124,6 +125,12 @@ export async function updateProfile(_: FormState, f: FormData): Promise<FormStat
   }).eq("id", profile.id);
   if (error) return { error: friendly(error, "profile") };
 
+  const phone = str(f, "phone", 20);
+  const whatsapp = f.get("whatsapp_same") === "on" ? phone : str(f, "whatsapp", 20);
+  const PHONE = /^\+?[0-9][0-9 ()-]{6,19}$/;
+  if (phone && !PHONE.test(phone)) return { error: "Mobile number should look like +91 98765 43210." };
+  if (whatsapp && !PHONE.test(whatsapp)) return { error: "WhatsApp number should look like +91 98765 43210." };
+
   const bd = Number(f.get("birth_day")), bm = Number(f.get("birth_month"));
   const maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][bm - 1] ?? 0;
   const hasBirthday = Number.isInteger(bd) && Number.isInteger(bm) && bm >= 1 && bm <= 12 && bd >= 1 && bd <= maxDay;
@@ -134,6 +141,10 @@ export async function updateProfile(_: FormState, f: FormData): Promise<FormStat
     birth_day: hasBirthday ? bd : null,
     birth_month: hasBirthday ? bm : null,
     birthday_visible: f.get("birthday_visible") === "on",
+    phone,
+    whatsapp,
+    show_phone: f.get("show_phone") === "on",
+    coffee_opt_in: f.get("coffee_opt_in") === "on",
   }, { onConflict: "profile_id" });
   if (cErr) return { error: friendly(cErr, "profile_contacts") };
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CommunityBoxes, loadCommunity } from "./community";
 import { requireVerified } from "@/lib/auth";
 import { loadFeed } from "@/lib/feed";
 import { PROGRAMS, todayIST } from "@/lib/constants";
@@ -21,6 +22,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const today = todayIST();
   const year = Number(today.slice(0, 4));
 
+  const communityP = loadCommunity(supabase, profile);
   const [feed, { data: bdays }, { data: contact }, { data: apps }, { data: board }, { data: recent }, { data: opps }] = await Promise.all([
     loadFeed(supabase, user.id, { limit: 20 }),
     supabase.rpc("upcoming_birthdays", { today, days: 7 }),
@@ -34,10 +36,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   // People who matter to *me*: lab family, batchmates, people nearby.
   const exclude = profile?.id ?? "00000000-0000-0000-0000-000000000000";
   const [{ data: lab }, { data: batch }, { data: near }] = await Promise.all([
-    profile?.pi_name || profile?.program === "faculty"
-      ? supabase.from("profiles").select(MINI).eq("status", "verified").neq("id", exclude)
-          .ilike("pi_name", profile.program === "faculty" ? profile.full_name : profile.pi_name!).limit(12)
-      : Promise.resolve({ data: [] }),
+    profile?.scientist_id
+      ? supabase.from("profiles").select(MINI).eq("status", "verified").neq("id", exclude).eq("scientist_id", profile.scientist_id).limit(12)
+      : profile?.pi_name || profile?.program === "faculty"
+        ? supabase.from("profiles").select(MINI).eq("status", "verified").neq("id", exclude)
+            .ilike("pi_name", profile.program === "faculty" ? profile.full_name : profile.pi_name!).limit(12)
+        : Promise.resolve({ data: [] }),
     profile?.batch_year
       ? supabase.from("profiles").select(MINI, { count: "exact" }).eq("status", "verified").eq("batch_year", profile.batch_year).neq("id", exclude).limit(12)
       : Promise.resolve({ data: [] }),
@@ -48,6 +52,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   ]);
 
   const birthdays = ((bdays ?? []) as Bday[]).filter((b) => b.user_id !== user.id);
+  const community = await communityP;
   const myBirthdayToday = (() => {
     if (!contact?.birth_month) return false;
     const [, m, d] = today.split("-").map(Number);
@@ -164,7 +169,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
       </div>
 
       <aside className="space-y-5">
+        <CommunityBoxes c={community} />
         <PeopleBox title={profile?.program === "faculty" ? "🌳 Your students" : "🌳 Your lab family"} people={(lab ?? []) as Mini[]}
+          href={profile?.scientist_id ? `/labs/${profile.scientist_id}` : undefined}
           empty={profile?.pi_name ? "No labmates have joined yet. Invite them!" : "Add your PI to your profile to see your lab family."} />
         <PeopleBox title={`🎓 Batch of ${profile?.batch_year ?? "…"}`} people={(batch ?? []) as Mini[]}
           empty="You're the first from your batch. Invite your batchmates!" />
@@ -206,11 +213,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   );
 }
 
-function PeopleBox({ title, people, empty }: { title: string; people: Mini[]; empty?: string }) {
+function PeopleBox({ title, people, empty, href }: { title: string; people: Mini[]; empty?: string; href?: string }) {
   if (!people.length && !empty) return null;
   return (
     <section className="card">
-      <h2 className="mb-2 font-semibold">{title}</h2>
+      <h2 className="mb-2 font-semibold">{href ? <Link href={href} className="hover:text-brand-700">{title} →</Link> : title}</h2>
       {people.length === 0 ? <p className="text-xs text-stone-500">{empty}</p> : (
         <ul className="space-y-2">
           {people.slice(0, 8).map((p) => (

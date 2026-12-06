@@ -8,6 +8,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto max-w-md">
       <div className="card">
+        {/* eslint-disable-next-line @next/next/no-img-element -- static SVG logo */}
+        <img src="/logo.svg" alt="RGCB ReConnect" width={110} height={123} className="mx-auto mb-3" />
         <h1 className="text-2xl font-bold">Sign in</h1>
         <p className="mt-1 text-sm text-stone-600">
           New here? Sign in with Google, then tell us about your time at RGCB. Three existing members (or a moderator) vouch for you, and the full app opens up.

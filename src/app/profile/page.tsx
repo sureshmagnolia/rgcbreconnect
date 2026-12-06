@@ -27,7 +27,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   }
   const [{ data: contact }, scientists] = await Promise.all([
     supabase.from("profile_contacts")
-      .select("email, show_email, birth_day, birth_month, birthday_visible").eq("profile_id", profile.id).maybeSingle(),
+      .select("email, show_email, birth_day, birth_month, birthday_visible, phone, whatsapp, show_phone, coffee_opt_in").eq("profile_id", profile.id).maybeSingle(),
     loadScientists(supabase),
   ]);
   return (
@@ -41,7 +41,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           🎉 Your alumni profile is live. Add your birthday, current role and city so batchmates can find you.
         </p>
       )}
-      <ProfileForm p={profile} scientists={scientists} email={contact?.email ?? null} showEmail={contact?.show_email ?? false}
+      <ProfileForm p={profile} scientists={scientists}
+        contact={{ phone: contact?.phone ?? null, whatsapp: contact?.whatsapp ?? null, showPhone: contact?.show_phone ?? false, coffee: contact?.coffee_opt_in ?? false }} email={contact?.email ?? null} showEmail={contact?.show_email ?? false}
         birthday={{ day: contact?.birth_day ?? null, month: contact?.birth_month ?? null, visible: contact?.birthday_visible ?? true }} />
       <div className="mt-10"><DeleteAccount /></div>
     </div>

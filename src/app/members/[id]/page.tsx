@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireVerified } from "@/lib/auth";
-import { PROGRAMS } from "@/lib/constants";
+import { BADGES, PROGRAMS, whatsappLink } from "@/lib/constants";
 import type { Profile } from "@/lib/types";
 import { ContactForm } from "./ContactForm";
 import { Avatar } from "@/components/Avatar";
@@ -21,13 +21,18 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     supabase.rpc("upcoming_birthdays", { today: todayIST(), days: 0 }),
   ]);
   const birthdayToday = ((bdays ?? []) as { profile_id: string }[]).some((b) => b.profile_id === id);
-  const [{ data: email }, { data: labmates }] = await Promise.all([
+  const [{ data: email }, { data: phones }, { data: badges }, { data: labmates }] = await Promise.all([
     supabase.rpc("visible_email", { pid: p.id }),
-    p.pi_name
-      ? supabase.from("profiles").select("id, full_name, program, batch_year, status")
-          .eq("pi_name", p.pi_name).neq("id", p.id).order("batch_year").limit(24)
+    supabase.rpc("visible_phones", { pid: p.id }),
+    supabase.rpc("member_badges", { pid: p.id }),
+    p.scientist_id || p.pi_name
+      ? (p.scientist_id
+          ? supabase.from("profiles").select("id, full_name, program, batch_year, status").eq("scientist_id", p.scientist_id)
+          : supabase.from("profiles").select("id, full_name, program, batch_year, status").eq("pi_name", p.pi_name!))
+          .eq("status", "verified").neq("id", p.id).order("batch_year").limit(24)
       : Promise.resolve({ data: [] }),
   ]);
+  const phone = ((phones ?? []) as { phone: string | null; whatsapp: string | null }[])[0];
   const lab = (labmates ?? []) as Pick<Profile, "id" | "full_name" | "program" | "batch_year" | "status">[];
   const isMe = me?.id === p.id;
 
@@ -59,7 +64,18 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           {p.mentor_relocation.length > 0 && <span className="chip-brand">Can advise on moving to {p.mentor_relocation.join(", ")}</span>}
         </div>
 
-        {p.pi_name && <p><span className="text-sm text-stone-500">PI / Lab at RGCB:</span> {p.pi_name}</p>}
+        {((badges ?? []) as string[]).length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {((badges ?? []) as string[]).map((b) => BADGES[b] && (
+              <span key={b} className="chip bg-amber-50 text-amber-800 ring-1 ring-amber-200" title={BADGES[b].how}>{BADGES[b].icon} {BADGES[b].label}</span>
+            ))}
+          </div>
+        )}
+
+        {p.pi_name && (
+          <p><span className="text-sm text-stone-500">PI / Lab at RGCB:</span>{" "}
+            {p.scientist_id ? <Link href={`/labs/${p.scientist_id}`} className="text-brand-700 hover:underline">{p.pi_name} lab family →</Link> : p.pi_name}</p>
+        )}
         {p.thesis_title && <p><span className="text-sm text-stone-500">Thesis:</span> <i>{p.thesis_title}</i></p>}
         {p.bio && <p className="whitespace-pre-line text-stone-800">{p.bio}</p>}
         {p.keywords.length > 0 && (
@@ -71,6 +87,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           {p.linkedin_url && <a className="text-brand-700 underline" href={p.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
           {p.website_url && <a className="text-brand-700 underline" href={p.website_url} target="_blank" rel="noopener noreferrer">Website</a>}
           {email && <a className="text-brand-700 underline" href={`mailto:${email}`}>{email as string}</a>}
+          {phone?.phone && <a className="text-brand-700 underline" href={`tel:${phone.phone.replace(/[^+0-9]/g, "")}`}>📞 {phone.phone}</a>}
+          {phone?.whatsapp && <a className="text-brand-700 underline" href={whatsappLink(phone.whatsapp)} target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>}
         </div>
         {isMe && <Link href="/profile" className="btn-ghost">Edit my profile</Link>}
       </article>
@@ -90,7 +108,9 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         {!isMe && p.status === "verified" && <ContactForm toProfile={p.id} name={p.full_name} />}
         {lab.length > 0 && (
           <div className="card">
-            <h2 className="font-semibold">Lab lineage: {p.pi_name}</h2>
+            <h2 className="font-semibold">
+              {p.scientist_id ? <Link href={`/labs/${p.scientist_id}`} className="hover:text-brand-700">Lab family: {p.pi_name} →</Link> : `Lab lineage: ${p.pi_name}`}
+            </h2>
             <ul className="mt-2 space-y-1 text-sm">
               {lab.map((m) => (
                 <li key={m.id}>

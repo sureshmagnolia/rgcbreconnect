@@ -12,6 +12,7 @@ export interface Profile {
   batch_year: number | null;
   end_year: number | null;
   pi_name: string | null;
+  scientist_id?: string | null;
   division: string | null;
   thesis_title: string | null;
   current_position: string | null;
@@ -57,6 +58,7 @@ export interface PendingApplication {
   batch_year: number | null;
   end_year: number | null;
   pi_name: string | null;
+  scientist_id?: string | null;
   division: string | null;
   evidence: string | null;
   vouchers: string | null;

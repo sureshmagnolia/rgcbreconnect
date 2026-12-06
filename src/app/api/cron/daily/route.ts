@@ -3,13 +3,16 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { PROGRAMS, todayIST } from "@/lib/constants";
+import { orcidAlerts, pairCoffee } from "@/lib/jobs";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 /**
  * Runs once a day (vercel.json → 00:30 UTC = 6:00 am IST). Vercel sends
  * "Authorization: Bearer $CRON_SECRET"; anyone else gets 401.
  * Sends every member a personal birthday greeting (email + in-app), once per day.
+ * On the 1st of the month it also pairs coffee roulette; on Mondays it checks ORCID for new papers.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET ?? "";
@@ -60,5 +63,8 @@ export async function GET(request: Request) {
       });
     }
   }
-  return NextResponse.json({ date: today, birthdays: rows?.length ?? 0, greeted });
+  const weekday = new Date(`${today}T12:00:00+05:30`).getUTCDay();
+  const coffeePairs = d === 1 ? await pairCoffee(admin, today).catch((e) => { console.error("[cron coffee]", e); return -1; }) : 0;
+  const paperAlerts = weekday === 1 ? await orcidAlerts(admin).catch((e) => { console.error("[cron orcid]", e); return -1; }) : 0;
+  return NextResponse.json({ date: today, birthdays: rows?.length ?? 0, greeted, coffeePairs, paperAlerts });
 }
