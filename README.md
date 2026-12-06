@@ -89,8 +89,8 @@ a moderator, an anonymous visitor, an attempt to raise one's own status, and a d
 
 ## Zero-cost setup (about 30 minutes)
 
-1. **Supabase** (free tier): create a project, then run the files in `supabase/migrations/` in order
-   (`0001` → `0006`) in the SQL editor.
+1. **Supabase** (free tier): create a project, then run **`supabase/setup_all.sql`** in the SQL Editor (all six migrations in one transaction).
+   For later updates, run only the new numbered files in `supabase/migrations/`.
 2. **Auth**: under Supabase → Authentication → Providers, enable **Google** using an OAuth client from Google Cloud Console.
    Turn the Email provider **off**.
    Add `https://YOUR-DOMAIN/auth/callback` to the redirect URLs.

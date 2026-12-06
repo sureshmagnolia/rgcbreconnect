@@ -225,7 +225,7 @@ create policy contact_read on contact_requests for select
 -- Minimal roster search for people who have signed in but are not yet verified.
 create function search_roster(q text)
 returns table (id uuid, full_name text, program program_type, batch_year int, pi_name text)
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select p.id, p.full_name, p.program, p.batch_year, p.pi_name
   from profiles p
   where auth.uid() is not null
