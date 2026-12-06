@@ -4,6 +4,7 @@ import { requireVerified } from "@/lib/auth";
 import { PROGRAMS } from "@/lib/constants";
 import type { Profile } from "@/lib/types";
 import { ContactForm } from "./ContactForm";
+import { Avatar } from "@/components/Avatar";
 
 export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,7 +25,9 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <article className="card space-y-5">
-        <header>
+        <header className="flex gap-5">
+          <Avatar src={p.avatar} name={p.full_name} size={96} />
+          <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold">{p.full_name}</h1>
             {p.status === "unclaimed" && <span className="chip">Roster record · not yet joined</span>}
@@ -37,6 +40,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             <p className="mt-2 font-medium">{[p.current_position, p.current_org].filter(Boolean).join(", ")}</p>
           )}
           {(p.city || p.country) && <p className="text-sm text-stone-500">{[p.city, p.country].filter(Boolean).join(", ")}</p>}
+          </div>
         </header>
 
         <div className="flex flex-wrap gap-1.5">

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth";
 import { JoinForm } from "./JoinForm";
 
-export const metadata = { title: "Join" };
+export const metadata = { title: "Apply to join" };
 
 export default async function JoinPage() {
   const { user, isVerified, pending } = await getViewer();
@@ -13,19 +13,23 @@ export default async function JoinPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Join RGCB ReConnect</h1>
+        <h1 className="text-2xl font-bold">Apply to join RGCB ReConnect</h1>
         <p className="mt-1 text-stone-600">
-          Many alumni are already listed from public batch records. Search for yourself first. If you are not
-          there, fill in your details and a moderator will verify you.
+          Tell us about your time at RGCB. Your application is shown to existing members. Once{" "}
+          <b>three of them vouch for you</b>, or a moderator approves you, you get full access.
         </p>
       </div>
       {pending?.status === "rejected" && (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-          Your previous request was not approved{pending.reviewer_note ? `: ${pending.reviewer_note}` : "."} You can
-          submit again with more detail.
+          Your previous application was not approved{pending.reviewer_note ? `: ${pending.reviewer_note}` : "."} You can
+          apply again with more detail.
         </p>
       )}
-      <JoinForm defaultName={(user.user_metadata?.full_name as string) ?? ""} />
+      <JoinForm
+        email={user.email ?? ""}
+        defaultName={(user.user_metadata?.full_name as string) ?? ""}
+        previous={pending?.status === "rejected" ? pending : null}
+      />
     </div>
   );
 }

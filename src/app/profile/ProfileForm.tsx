@@ -3,6 +3,7 @@ import { useActionState } from "react";
 import { updateProfile } from "@/app/actions";
 import { DIVISIONS, PROGRAMS } from "@/lib/constants";
 import type { Profile } from "@/lib/types";
+import { AvatarInput } from "@/components/AvatarInput";
 
 function Field({ name, label, d, type = "text", span, placeholder }:
   { name: string; label: string; d?: string | number | null; type?: string; span?: boolean; placeholder?: string }) {
@@ -18,6 +19,10 @@ export function ProfileForm({ p, email, showEmail }: { p: Profile; email: string
   const [state, action, busy] = useActionState(updateProfile, {});
   return (
     <form action={action} className="space-y-6">
+      <section className="card">
+        <h2 className="mb-3 font-semibold">Photo</h2>
+        <AvatarInput name="avatar" initial={p.avatar} personName={p.full_name} />
+      </section>
       <section className="card grid gap-4 sm:grid-cols-2">
         <h2 className="font-semibold sm:col-span-2">Time at RGCB <span className="font-normal text-stone-500">· {PROGRAMS[p.program]}</span></h2>
         <Field name="full_name" label="Full name" d={p.full_name} span />

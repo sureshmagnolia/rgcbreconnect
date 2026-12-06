@@ -1,91 +1,75 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useActionState, useState } from "react";
 import { submitJoinRequest } from "@/app/actions";
 import { DIVISIONS, PROGRAMS } from "@/lib/constants";
-import type { Program } from "@/lib/types";
+import type { JoinRequest } from "@/lib/types";
+import { AvatarInput } from "@/components/AvatarInput";
 
-type Hit = { id: string; full_name: string; program: Program; batch_year: number | null; pi_name: string | null };
-
-export function JoinForm({ defaultName }: { defaultName: string }) {
-  const [q, setQ] = useState(defaultName);
-  const [hits, setHits] = useState<Hit[]>([]);
-  const [claim, setClaim] = useState<Hit | null>(null);
+export function JoinForm({ email, defaultName, previous }:
+  { email: string; defaultName: string; previous: JoinRequest | null }) {
   const [state, action, busy] = useActionState(submitJoinRequest, {});
-
-  useEffect(() => {
-    if (q.trim().length < 3 || claim) { setHits([]); return; }
-    const t = setTimeout(async () => {
-      const { data } = await createClient().rpc("search_roster", { q: q.trim() });
-      setHits((data as Hit[]) ?? []);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [q, claim]);
+  const [name, setName] = useState(previous?.full_name ?? defaultName);
 
   return (
     <form action={action} className="card space-y-5">
-      <section>
-        <label className="label" htmlFor="full_name">Your full name (as at RGCB)</label>
-        <input id="full_name" name="full_name" required className="input" value={claim?.full_name ?? q}
-          readOnly={!!claim} onChange={(e) => setQ(e.target.value)} />
-        {claim ? (
-          <div className="mt-2 flex items-center justify-between rounded-md bg-brand-50 p-3 text-sm">
-            <span>Claiming roster record: <b>{claim.full_name}</b> · {PROGRAMS[claim.program]}
-              {claim.batch_year ? ` · ${claim.batch_year}` : ""}{claim.pi_name ? ` · ${claim.pi_name}` : ""}</span>
-            <button type="button" className="text-brand-700 underline" onClick={() => setClaim(null)}>Not me</button>
-            <input type="hidden" name="profile_id" value={claim.id} />
-          </div>
-        ) : hits.length > 0 && (
-          <ul className="mt-2 divide-y divide-stone-100 rounded-md border border-stone-200">
-            <li className="bg-stone-50 px-3 py-1.5 text-xs text-stone-500">Is one of these you?</li>
-            {hits.map((h) => (
-              <li key={h.id}>
-                <button type="button" onClick={() => setClaim(h)}
-                  className="w-full px-3 py-2 text-left text-sm hover:bg-brand-50">
-                  <b>{h.full_name}</b> · {PROGRAMS[h.program]}{h.batch_year ? ` · ${h.batch_year}` : ""}
-                  {h.pi_name ? ` · ${h.pi_name}` : ""}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <div className="rounded-md bg-stone-50 p-3 text-sm">
+        Applying as <b>{email}</b>
+        <span className="block text-xs text-stone-500">
+          This Google address is how you&apos;ll sign in. Moderators can see it; other members cannot.
+        </span>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="full_name">Full name (as people at RGCB knew you)</label>
+          <input id="full_name" name="full_name" required maxLength={120} className="input"
+            value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
         <div>
-          <label className="label" htmlFor="program">Program at RGCB</label>
-          <select id="program" name="program" required className="input" defaultValue={claim?.program ?? ""} key={claim?.id}>
+          <label className="label" htmlFor="program">Your role at RGCB</label>
+          <select id="program" name="program" required className="input" defaultValue={previous?.program ?? ""}>
             <option value="" disabled>Select…</option>
             {Object.entries(PROGRAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
         <div>
           <label className="label" htmlFor="division">Research division</label>
-          <input id="division" name="division" list="divisions" className="input" />
+          <input id="division" name="division" list="divisions" className="input" defaultValue={previous?.division ?? ""} />
           <datalist id="divisions">{DIVISIONS.map((d) => <option key={d} value={d} />)}</datalist>
         </div>
         <div>
           <label className="label" htmlFor="batch_year">Year you joined</label>
-          <input id="batch_year" name="batch_year" type="number" min={1990} max={2100} className="input"
-            defaultValue={claim?.batch_year ?? ""} key={`b${claim?.id}`} />
+          <input id="batch_year" name="batch_year" type="number" min={1990} max={2100} required className="input"
+            defaultValue={previous?.batch_year ?? ""} />
         </div>
         <div>
-          <label className="label" htmlFor="end_year">Year you left</label>
-          <input id="end_year" name="end_year" type="number" min={1990} max={2100} className="input" />
+          <label className="label" htmlFor="end_year">Year you left <span className="font-normal text-stone-400">(blank if still there)</span></label>
+          <input id="end_year" name="end_year" type="number" min={1990} max={2100} className="input"
+            defaultValue={previous?.end_year ?? ""} />
         </div>
         <div className="sm:col-span-2">
           <label className="label" htmlFor="pi_name">PI / Lab</label>
-          <input id="pi_name" name="pi_name" className="input" defaultValue={claim?.pi_name ?? ""} key={`p${claim?.id}`} />
+          <input id="pi_name" name="pi_name" className="input" placeholder="Dr. …" defaultValue={previous?.pi_name ?? ""} />
         </div>
         <div className="sm:col-span-2">
-          <label className="label" htmlFor="evidence">Anything that helps a moderator verify you</label>
-          <textarea id="evidence" name="evidence" rows={3} className="input"
-            placeholder="Thesis title, a labmate or batchmate who can vouch for you, a publication with an RGCB affiliation…" />
+          <label className="label" htmlFor="vouchers">Who at RGCB can vouch for you?</label>
+          <input id="vouchers" name="vouchers" maxLength={500} className="input" defaultValue={previous?.vouchers ?? ""}
+            placeholder="Labmates, batchmates or your PI, e.g. Anjali R. (PhD 2014), Rahul M. (MSc 2016)" />
+          <p className="mt-1 text-xs text-stone-500">Members who recognise these names are more likely to endorse you quickly.</p>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="evidence">Anything else that helps people recognise you</label>
+          <textarea id="evidence" name="evidence" rows={3} maxLength={1000} className="input" defaultValue={previous?.evidence ?? ""}
+            placeholder="Thesis or project title, a paper with an RGCB affiliation, your hostel or batch nickname…" />
+        </div>
+        <div className="sm:col-span-2">
+          <span className="label">Profile photo <span className="font-normal text-stone-400">(recommended: helps people recognise you)</span></span>
+          <AvatarInput name="photo" personName={name} initial={previous?.photo} />
         </div>
       </div>
 
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      <button className="btn" disabled={busy}>{busy ? "Submitting…" : claim ? "Claim this profile" : "Request to join"}</button>
+      <button className="btn" disabled={busy}>{busy ? "Submitting…" : "Submit application"}</button>
     </form>
   );
 }

@@ -36,3 +36,6 @@ export const OPPORTUNITY_TYPES: Record<OpportunityType, string> = {
 
 export const DISCLAIMER =
   "RGCB ReConnect is an independent, volunteer-run alumni initiative. It is not operated, endorsed or funded by BRIC-Rajiv Gandhi Centre for Biotechnology.";
+
+/** Must match endorsement_threshold() in the database. */
+export const ENDORSEMENTS_NEEDED = 3;

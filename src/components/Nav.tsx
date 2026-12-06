@@ -2,7 +2,8 @@ import Link from "next/link";
 import { getViewer } from "@/lib/auth";
 
 export async function Nav() {
-  const { user, isVerified, isAdmin } = await getViewer();
+  const { supabase, user, isVerified } = await getViewer();
+  const { data: waiting } = isVerified ? await supabase.rpc("pending_application_count") : { data: 0 };
   return (
     <header className="border-b border-stone-200 bg-white">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
@@ -13,7 +14,12 @@ export async function Nav() {
           <div className="flex gap-4 text-sm font-medium text-stone-600">
             <Link href="/directory" className="hover:text-brand-700">Directory</Link>
             <Link href="/opportunities" className="hover:text-brand-700">Opportunities</Link>
-            {isAdmin && <Link href="/admin" className="hover:text-brand-700">Moderation</Link>}
+            <Link href="/applications" className="hover:text-brand-700">
+              Applications
+              {(waiting as number) > 0 && (
+                <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-semibold text-white">{waiting as number}</span>
+              )}
+            </Link>
           </div>
         )}
         <div className="ml-auto flex items-center gap-3 text-sm">

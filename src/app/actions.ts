@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { getViewer, requireAdmin, requireVerified } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { OPPORTUNITY_TYPES, PROGRAMS } from "@/lib/constants";
+import { sendEmail } from "@/lib/email";
+import { isSmallImage } from "@/lib/image";
 
 const str = (f: FormData, k: string, max = 500) => {
   const v = String(f.get(k) ?? "").trim().slice(0, max);
@@ -25,31 +27,37 @@ const url = (f: FormData, k: string) => {
 
 export type FormState = { error?: string; ok?: string };
 
-// ─── Join / claim ───
+// ─── Apply to join ───
+// The email is always the Google-verified address of the signed-in user, never a typed one.
 export async function submitJoinRequest(_: FormState, f: FormData): Promise<FormState> {
   const { supabase, user, profile } = await getViewer();
   if (!user) redirect("/login");
-  if (profile) redirect("/directory");
+  if (profile?.status === "verified") redirect("/directory");
 
   const program = String(f.get("program"));
-  if (!(program in PROGRAMS)) return { error: "Choose your program at RGCB." };
+  if (!(program in PROGRAMS)) return { error: "Choose your role at RGCB." };
   const full_name = str(f, "full_name", 120);
   if (!full_name) return { error: "Your name is required." };
+  const batch_year = year(f, "batch_year");
+  if (!batch_year) return { error: "Enter the year you joined RGCB." };
+  const photo = str(f, "photo", 40_000);
+  if (!isSmallImage(photo)) return { error: "That photo could not be processed. Please try another." };
 
   const { error } = await supabase.from("join_requests").insert({
     user_id: user.id,
-    profile_id: str(f, "profile_id", 40),
     full_name,
     program,
-    batch_year: year(f, "batch_year"),
+    batch_year,
     end_year: year(f, "end_year"),
     pi_name: str(f, "pi_name", 120),
     division: str(f, "division", 120),
+    vouchers: str(f, "vouchers", 500),
     evidence: str(f, "evidence", 1000),
+    photo,
     email: user.email,
   });
   if (error) {
-    return { error: error.code === "23505" ? "You already have a request awaiting review." : error.message };
+    return { error: error.code === "23505" ? "You already have an application awaiting review." : error.message };
   }
   redirect("/pending");
 }
@@ -59,6 +67,8 @@ export async function updateProfile(_: FormState, f: FormData): Promise<FormStat
   const { supabase, profile } = await requireVerified();
   if (!profile) return { error: "No profile found." };
 
+  const avatar = str(f, "avatar", 40_000);
+  if (!isSmallImage(avatar)) return { error: "That photo could not be processed. Please try another." };
   const orcid = str(f, "orcid", 19);
   if (orcid && !/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(orcid))
     return { error: "ORCID iD should look like 0000-0002-1825-0097." };
@@ -82,6 +92,7 @@ export async function updateProfile(_: FormState, f: FormData): Promise<FormStat
     mentor_applications: f.get("mentor_applications") === "on",
     mentor_relocation: list(f, "mentor_relocation"),
     can_refer: f.get("can_refer") === "on",
+    avatar,
   }).eq("id", profile.id);
   if (error) return { error: error.message };
 
@@ -121,16 +132,46 @@ export async function closeOpportunity(f: FormData) {
   revalidatePath("/opportunities");
 }
 
-// ─── Moderation ───
+// ─── Endorsements & moderation ───
+async function notifyIfApproved(requestId: string) {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  const { data: r } = await createAdminClient().from("join_requests")
+    .select("email, full_name, status").eq("id", requestId).maybeSingle();
+  if (r?.status !== "approved" || !r.email) return;
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  await sendEmail({
+    to: r.email,
+    subject: "You're in! Welcome to RGCB ReConnect",
+    text: `Hi ${r.full_name.split(" ")[0]},\n\nYour application has been approved. Sign in with Google to ` +
+      `explore the alumni directory, opportunities and more:\n${site}/directory\n\n` +
+      `Please complete your profile so batchmates and labmates can find you.`,
+  });
+}
+
+export async function endorse(f: FormData) {
+  const { supabase, user } = await requireVerified();
+  const id = String(f.get("id"));
+  if (f.get("withdraw")) {
+    await supabase.from("endorsements").delete().eq("request_id", id).eq("endorser_id", user.id);
+  } else {
+    const { error } = await supabase.from("endorsements").insert({ request_id: id });
+    if (error && error.code !== "23505") throw new Error("Could not endorse: the application may already be approved.");
+    await notifyIfApproved(id);
+  }
+  revalidatePath("/applications");
+}
+
 export async function reviewRequest(f: FormData) {
   const { supabase } = await requireAdmin();
+  const id = String(f.get("id"));
   const { error } = await supabase.rpc("review_join_request", {
-    req: String(f.get("id")),
+    req: id,
     approve: f.get("decision") === "approve",
     note: str(f, "note", 500),
   });
   if (error) throw new Error(error.message);
-  revalidatePath("/admin");
+  await notifyIfApproved(id);
+  revalidatePath("/applications");
 }
 
 // ─── Contact relay ───
@@ -153,8 +194,7 @@ export async function sendContact(_: FormState, f: FormData): Promise<FormState>
     .insert({ from_user: user.id, to_profile, subject, message }).select("id").single();
   if (error) return { error: error.message };
 
-  const key = process.env.RESEND_API_KEY, from = process.env.RELAY_FROM_EMAIL;
-  if (!key || !from || !process.env.SUPABASE_SERVICE_ROLE_KEY)
+  if (!process.env.RESEND_API_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY)
     return { ok: "Message saved. (Email relay not configured yet; a moderator will forward it.)" };
 
   const admin = createAdminClient();
@@ -162,19 +202,14 @@ export async function sendContact(_: FormState, f: FormData): Promise<FormState>
   if (!contact?.email) return { ok: "Message saved. This member has no email on file yet." };
 
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from, to: contact.email, reply_to: user.email,
-      subject: `[RGCB ReConnect] ${subject}`,
-      text: `${profile?.full_name ?? "A verified member"} sent you a message through RGCB ReConnect.\n` +
-        `Reply to this email to answer them directly.\n\n${message}\n\n—\n` +
-        `Their profile: ${site}/members/${profile?.id}\n` +
-        `Your email was not shown to the sender.`,
-    }),
+  const sent = await sendEmail({
+    to: contact.email, replyTo: user.email, subject,
+    text: `${profile?.full_name ?? "A verified member"} sent you a message through RGCB ReConnect.\n` +
+      `Reply to this email to answer them directly.\n\n${message}\n\n—\n` +
+      `Their profile: ${site}/members/${profile?.id}\n` +
+      `Your email was not shown to the sender.`,
   });
-  if (!res.ok) return { ok: "Message saved, but the email could not be sent. A moderator will follow up." };
+  if (!sent) return { ok: "Message saved, but the email could not be sent. A moderator will follow up." };
   await admin.from("contact_requests").update({ delivered_at: new Date().toISOString() }).eq("id", row.id);
   return { ok: "Message sent. Their reply will come straight to your email." };
 }

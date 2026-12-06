@@ -10,9 +10,11 @@ PhD scholars, MSc graduates, postdocs, project staff and former scientists.
 
 | Feature | Where |
 |---|---|
-| Google + email magic-link sign-in | `/login` |
-| Claim a pre-seeded roster record, or apply to join | `/join` → `/pending` |
-| Moderator verification queue | `/admin` |
+| Google-only sign-in (the applicant's email is the verified Google address) | `/login` |
+| Application form: role, PI, years, who can vouch, photo | `/join` |
+| Applicant progress page: "2 of 3 endorsements", with a WhatsApp/share link for labmates | `/pending` |
+| Endorsement queue: members vouch; auto-approved at **3 endorsements**; admins can approve or reject anytime | `/applications` |
+| Profile photos compressed on the device to a 192px WebP (~5–15 KB) | join form + `/profile` |
 | Lab-lineage directory: filters for program, PI, division, batch, city and country, plus full-text search | `/directory` |
 | Member pages with lab lineage, ORCID, LinkedIn and mentorship badges | `/members/[id]` |
 | Contact relay: the sender never sees the recipient's email | form on each member page |
@@ -20,14 +22,32 @@ PhD scholars, MSc graduates, postdocs, project staff and former scientists.
 | Opportunity and referral board: PhD, postdoc, industry, grants, collaborations | `/opportunities` |
 | Installable PWA manifest | `src/app/manifest.ts` |
 
+## How people get in
+
+1. **Sign in with Google.** Until approved, the only pages available are the application form and the progress page.
+2. **Apply** with your RGCB role (program), years, PI/lab, division, names of people who can vouch, and an optional photo.
+3. **Get endorsed.** Verified members see the application at `/applications`, with applicants from their own lab or batch
+   listed first. Members never see an applicant's email. When the **3rd** endorsement lands, a database trigger
+   approves the request and creates the profile. Endorsers can withdraw while an application is pending.
+   **Admins** can approve immediately, or reject with a note. The applicant can then re-apply.
+4. If Resend is configured, the applicant gets a welcome email.
+
+Bootstrapping: before any members exist, the admins approve the first members directly.
+To change the threshold, edit `endorsement_threshold()` in SQL and `ENDORSEMENTS_NEEDED` in `src/lib/constants.ts`.
+
+**Photos** are cropped and shrunk in the browser. They are stored inline as data URLs, which a database check
+limits to 40 KB and to WebP or JPEG, so they get the same row-level security as the rest of the profile.
+They need no storage bucket and are never public. 2,000 members use roughly 20–30 MB.
+
 ## Privacy model (enforced in Postgres, not just the UI)
 
 - `profiles`: only **verified** members, moderators and the owner can read them.
   Anonymous visitors and people still waiting for approval see nothing.
 - `profile_contacts`: emails are kept in a separate table that only the owner and moderators can read.
   Other members see an email only if its owner chose **Show my email**.
-- `search_roster()`: the only way an unverified user can see any data. It returns just the name,
-  program, batch and PI of **unclaimed** records, needs a query of at least 3 characters, and gives at most 15 results.
+- `pending_applications()`: verified members see applications without the email. Admins also see the email.
+- Endorsements can be added only by verified members, never for oneself, and only while the application is pending.
+  Approval functions cannot be called directly by members.
 - A trigger stops members from changing their own `status` or ownership.
 - Moderator approval goes through `review_join_request()`, which only admins can call.
 
@@ -36,9 +56,10 @@ a moderator, an anonymous visitor, an attempt to raise one's own status, and a d
 
 ## Zero-cost setup (about 30 minutes)
 
-1. **Supabase** (free tier): create a project, then run
-   `supabase/migrations/0001_init.sql` in the SQL editor.
-2. **Auth**: under Supabase → Authentication → Providers, turn on Email and Google.
+1. **Supabase** (free tier): create a project, then run `supabase/migrations/0001_init.sql` and then
+   `0002_endorsements_avatars.sql` in the SQL editor.
+2. **Auth**: under Supabase → Authentication → Providers, enable **Google** using an OAuth client from Google Cloud Console.
+   Turn the Email provider **off**.
    Add `https://YOUR-DOMAIN/auth/callback` to the redirect URLs.
 3. **Make yourself a moderator**: sign in once, then run this in SQL:
    `insert into admins (user_id) select id from auth.users where email = 'you@example.org';`
@@ -52,7 +73,10 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-## Seeding the roster
+## Seeding a roster (optional)
+
+You don't need this with the application workflow. It's useful only if you have a reliable public list to show as
+"not yet joined" entries in the directory.
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
@@ -67,6 +91,7 @@ only to verified members. Honour any request to remove a record: in SQL, run `de
 
 ## Notes
 
+- **Moderators** are members of the `admins` table. A moderator doesn't need an alumni profile.
 - **ORCID login**: Supabase has no built-in ORCID provider, so ORCID iDs are stored as a profile field and
   linked to orcid.org. Real ORCID OAuth could come later through a custom OIDC flow.
 - **Free-tier headroom**: Supabase free allows a 500 MB database and 50k monthly active users. That is far beyond a

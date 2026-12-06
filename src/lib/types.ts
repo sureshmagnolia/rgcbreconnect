@@ -26,6 +26,7 @@ export interface Profile {
   mentor_applications: boolean;
   mentor_relocation: string[];
   can_refer: boolean;
+  avatar: string | null;
 }
 
 export interface JoinRequest {
@@ -42,7 +43,27 @@ export interface JoinRequest {
   email: string | null;
   status: "pending" | "approved" | "rejected";
   reviewer_note: string | null;
+  photo: string | null;
+  vouchers: string | null;
   created_at: string;
+}
+
+export interface PendingApplication {
+  id: string;
+  full_name: string;
+  program: Program;
+  batch_year: number | null;
+  end_year: number | null;
+  pi_name: string | null;
+  division: string | null;
+  evidence: string | null;
+  vouchers: string | null;
+  photo: string | null;
+  created_at: string;
+  email: string | null; // admins only
+  endorsement_count: number;
+  endorsed_by_me: boolean;
+  endorsers: string[];
 }
 
 export interface Opportunity {

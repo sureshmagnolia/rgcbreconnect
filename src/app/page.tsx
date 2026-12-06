@@ -5,7 +5,7 @@ const FEATURES = [
   ["Lab-lineage directory", "Find people by PI, research division, program and batch, not just graduation year."],
   ["Opportunities & referrals", "PhD, postdoc and industry R&D openings, marked when the poster can refer you internally."],
   ["Mentorship & relocation desk", "See who will read a fellowship SOP or tell you what moving to Germany, the US or Bengaluru is really like."],
-  ["Private by default", "Every member is checked by a moderator. Emails stay hidden; people reach you through a message relay."],
+  ["Private by default", "Every member is vouched for by three alumni or a moderator. Emails stay hidden; people reach you through a message relay."],
 ];
 
 export default async function Home() {
@@ -26,7 +26,7 @@ export default async function Home() {
             scientists of the Rajiv Gandhi Centre for Biotechnology, Thiruvananthapuram.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/login" className="btn px-5 py-2.5">Join or claim your profile</Link>
+            <Link href="/login" className="btn px-5 py-2.5">Apply to join</Link>
             <Link href="/directory" className="btn-ghost px-5 py-2.5">Open the directory</Link>
           </div>
         </div>
@@ -56,9 +56,9 @@ export default async function Home() {
       <section className="card bg-brand-50">
         <h2 className="font-semibold text-brand-900">How joining works</h2>
         <ol className="mt-3 grid gap-3 text-sm text-stone-700 sm:grid-cols-3">
-          <li><b>1. Sign in</b> with Google or an email link.</li>
-          <li><b>2. Claim your record</b> from the roster, or tell us your program, PI and years at RGCB.</li>
-          <li><b>3. A batch moderator checks it.</b> Then the full directory opens up.</li>
+          <li><b>1. Sign in with Google.</b> That&apos;s your verified email.</li>
+          <li><b>2. Tell us your RGCB role:</b> program, PI, years, a photo, and who can vouch for you.</li>
+          <li><b>3. Three members endorse you</b>, or a moderator approves. Then everything opens up.</li>
         </ol>
       </section>
     </div>
