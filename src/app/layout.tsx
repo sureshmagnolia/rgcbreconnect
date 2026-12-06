@@ -3,10 +3,26 @@ import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { DISCLAIMER } from "@/lib/constants";
 
+// Link previews (WhatsApp, LinkedIn, Slack…) need absolute image URLs, so give Next.js the site's address.
+const SITE = process.env.NEXT_PUBLIC_SITE_URL
+  ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+const DESCRIPTION =
+  "The independent network for alumni of the Rajiv Gandhi Centre for Biotechnology: lab families, batches, birthdays, opportunities and mentorship.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: { default: "RGCB ReConnect", template: "%s · RGCB ReConnect" },
-  description:
-    "An independent research-first network for alumni of the Rajiv Gandhi Centre for Biotechnology: lab lineage, referrals, mentorship.",
+  description: DESCRIPTION,
+  applicationName: "RGCB ReConnect",
+  openGraph: {
+    type: "website",
+    siteName: "RGCB ReConnect",
+    title: "RGCB ReConnect: your RGCB lab family, wherever the science took you",
+    description: DESCRIPTION,
+    url: "/",
+    locale: "en_IN",
+  },
+  twitter: { card: "summary_large_image", title: "RGCB ReConnect", description: DESCRIPTION },
 };
 export const viewport: Viewport = { themeColor: "#1f6f67", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
