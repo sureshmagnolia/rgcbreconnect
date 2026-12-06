@@ -17,12 +17,12 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "RGCB ReConnect",
-    title: "RGCB ReConnect: your RGCB lab family, wherever the science took you",
+    title: "RGCB ReConnect",
     description: DESCRIPTION,
     url: "/",
     locale: "en_IN",
   },
-  twitter: { card: "summary_large_image", title: "RGCB ReConnect", description: DESCRIPTION },
+  twitter: { card: "summary", title: "RGCB ReConnect", description: DESCRIPTION },
 };
 export const viewport: Viewport = { themeColor: "#1f6f67", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
