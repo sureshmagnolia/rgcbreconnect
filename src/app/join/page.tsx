@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth";
 import { JoinForm } from "./JoinForm";
-import type { FacultyEntry } from "@/lib/types";
+import { loadScientists } from "@/lib/scientists";
 
 export const metadata = { title: "Apply to join" };
 
@@ -11,7 +11,7 @@ export default async function JoinPage() {
   if (isVerified) redirect("/home");
   if (pending?.status === "pending") redirect("/pending");
 
-  const { data: faculty } = await supabase.rpc("faculty_directory");
+  const scientists = await loadScientists(supabase);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -33,7 +33,7 @@ export default async function JoinPage() {
         email={user.email ?? ""}
         defaultName={(user.user_metadata?.full_name as string) ?? ""}
         previous={pending?.status === "rejected" ? pending : null}
-        faculty={(faculty ?? []) as FacultyEntry[]}
+        scientists={scientists}
       />
     </div>
   );

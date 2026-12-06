@@ -89,7 +89,7 @@ a moderator, an anonymous visitor, an attempt to raise one's own status, and a d
 
 ## Zero-cost setup (about 30 minutes)
 
-1. **Supabase** (free tier): create a project, then run **`supabase/setup_all.sql`** in the SQL Editor (all six migrations in one transaction).
+1. **Supabase** (free tier): create a project, then run **`supabase/setup_all.sql`** in the SQL Editor (all migrations in one transaction, including the list of 70 current and former RGCB scientists for the PI / Lab picker). Upgrading an existing database? Run only the migrations you have not run yet, in order. Admins maintain the scientist list under **Admin → Scientists**.
    For later updates, run only the new numbered files in `supabase/migrations/`.
 2. **Auth**: under Supabase → Authentication → Providers, enable **Google** using an OAuth client from Google Cloud Console.
    Turn the Email provider **off**.

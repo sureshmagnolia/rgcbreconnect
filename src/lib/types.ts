@@ -46,6 +46,7 @@ export interface JoinRequest {
   photo: string | null;
   vouchers: string | null;
   supervisor_id: string | null;
+  scientist_id?: string | null;
   created_at: string;
 }
 
@@ -133,4 +134,14 @@ export interface FeedPost {
   media: MediaItem[];
   reactions: { emoji: string; count: number; mine: boolean }[];
   comments: FeedComment[];
+}
+
+/** An RGCB scientist (current or former) shown in the PI / Lab picker. */
+export interface Scientist {
+  id: string;
+  full_name: string;
+  designation: string | null;
+  division: string | null;
+  is_current: boolean;
+  on_reconnect: boolean;
 }

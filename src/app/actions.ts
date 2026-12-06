@@ -9,6 +9,7 @@ import { sendEmail } from "@/lib/email";
 import { isSmallImage } from "@/lib/image";
 import { deleteFromDrive } from "@/lib/media";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const str = (f: FormData, k: string, max = 500) => {
   const v = String(f.get(k) ?? "").trim().slice(0, max);
   return v || null;
@@ -53,15 +54,10 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
   const photo = str(f, "photo", 40_000);
   if (!isSmallImage(photo)) return { error: "That photo could not be processed. Please try another." };
 
-  // Supervisor must be one of the verified faculty; their name becomes the PI.
-  let supervisor_id = str(f, "supervisor_id", 40);
-  let pi_name = str(f, "pi_name", 120);
-  if (supervisor_id) {
-    const { data: fac } = await supabase.rpc("faculty_directory");
-    const match = ((fac ?? []) as { id: string; full_name: string }[]).find((x) => x.id === supervisor_id);
-    if (match) pi_name = match.full_name; else supervisor_id = null;
-  }
-  if (program === "faculty") supervisor_id = null;
+  // PI picked from the scientist list. The database fills the PI's name and links them as
+  // supervisor if they're a verified faculty member; a typed name is kept as plain text.
+  const sid = str(f, "scientist_id", 40);
+  const scientist_id = sid && UUID.test(sid) ? sid : null;
 
   const { error } = await supabase.from("join_requests").insert({
     user_id: user.id,
@@ -69,8 +65,8 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
     program,
     batch_year,
     end_year: year(f, "end_year"),
-    pi_name,
-    supervisor_id,
+    pi_name: str(f, "pi_name", 120),
+    scientist_id,
     division: str(f, "division", 120),
     vouchers: str(f, "vouchers", 500),
     evidence: str(f, "evidence", 1000),

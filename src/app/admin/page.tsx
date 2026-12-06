@@ -3,12 +3,15 @@ import { requireAdmin } from "@/lib/auth";
 import { PROGRAMS } from "@/lib/constants";
 import { timeAgo } from "@/lib/feed";
 import { Avatar } from "@/components/Avatar";
-import { adminSetProgram, adminSetStatus, superSetAdminRole } from "@/app/admin-actions";
+import {
+  adminDeleteScientist, adminImportScientists, adminSaveScientist, adminSetProgram, adminSetStatus, superSetAdminRole,
+} from "@/app/admin-actions";
+import type { FacultyEntry } from "@/lib/types";
 import type { Profile } from "@/lib/types";
 
 export const metadata = { title: "Admin" };
 
-type SP = { tab?: string; q?: string; status?: string; error?: string; ok?: string };
+type SP = { tab?: string; q?: string; status?: string; error?: string; ok?: string; show?: string };
 type Row = Pick<Profile, "id" | "user_id" | "full_name" | "avatar" | "program" | "batch_year" | "pi_name" | "status">;
 const ROW = "id, user_id, full_name, avatar, program, batch_year, pi_name, status";
 
@@ -17,11 +20,13 @@ const ACTION_LABEL: Record<string, string> = {
   application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_reinstated: "♻️ reinstated",
   member_role_set: "🎓 changed role of", admin_role_set: "🛡️ changed admin role of", admin_removed: "🛡️ removed admin",
   posts_removed: "🗑️ removed a post by", comments_removed: "🗑️ removed a comment by",
+  scientist_inserted: "🔬 added scientist", scientist_updated: "🔬 edited scientist", scientist_deleted: "🔬 removed scientist",
+  scientists_imported: "🔬 bulk-imported scientists:",
 };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const tab = ["members", "admins", "audit"].includes(sp.tab ?? "") ? sp.tab! : "members";
+  const tab = ["members", "scientists", "admins", "audit"].includes(sp.tab ?? "") ? sp.tab! : "members";
   const { supabase, user, isSuperAdmin } = await requireAdmin();
   const { data: adminRows } = await supabase.from("admins").select("user_id, role, created_at");
   const adminRole = new Map((adminRows ?? []).map((a) => [a.user_id, a.role as string]));
@@ -37,7 +42,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
         <nav className="flex gap-1 rounded-lg bg-stone-100 p-1 text-sm">
-          {[["members", "Members"], ["admins", "Admins"], ["audit", "Audit log"]].map(([k, l]) => (
+          {[["members", "Members"], ["scientists", "Scientists"], ["admins", "Admins"], ["audit", "Audit log"]].map(([k, l]) => (
             <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
           ))}
           <Link href="/applications" className="rounded-md px-3 py-1.5 text-stone-600">Applications →</Link>
@@ -47,6 +52,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {sp.ok && <p className="rounded-md bg-brand-50 p-3 text-sm text-brand-900">{sp.ok}</p>}
 
       {tab === "members" && <Members sp={sp} adminRole={adminRole} isSuperAdmin={isSuperAdmin} />}
+      {tab === "scientists" && <Scientists sp={sp} />}
       {tab === "admins" && <Admins sp={sp} adminRows={adminRows ?? []} isSuperAdmin={isSuperAdmin} me={user.id} />}
       {tab === "audit" && <Audit />}
     </div>
@@ -177,6 +183,82 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p className="text-xs text-stone-500">There must always be at least one super admin. Keep the admin team small, and make sure every admin uses 2-factor login on their Google account.</p>
           </div>
         ) : <p className="text-sm text-stone-500">Only super admins can add or remove admins.</p>}
+      </section>
+    );
+  }
+
+  async function Scientists({ sp }: { sp: SP }) {
+    let q = supabase.from("scientists").select("id, full_name, designation, division, is_current, profile_id")
+      .order("is_current", { ascending: false }).order("full_name").limit(500);
+    if (sp.q) q = q.or(`full_name.ilike.%${sp.q.replace(/[%_,()\\*"]/g, "").slice(0, 80)}%,division.ilike.%${sp.q.replace(/[%_,()\\*"]/g, "").slice(0, 80)}%`);
+    if (sp.show === "current") q = q.eq("is_current", true);
+    if (sp.show === "former") q = q.eq("is_current", false);
+    if (sp.show === "unlinked") q = q.is("profile_id", null);
+    const [{ data }, { data: fac }] = await Promise.all([q, supabase.rpc("faculty_directory")]);
+    const rows = data ?? [];
+    const faculty = (fac ?? []) as FacultyEntry[];
+    const facName = new Map(faculty.map((x) => [x.id, x.full_name]));
+    const Hidden = () => <input type="hidden" name="q" value={sp.q ?? ""} />;
+    const Fields = ({ s }: { s?: (typeof rows)[number] }) => (
+      <>
+        <input name="full_name" required minLength={3} maxLength={120} defaultValue={s?.full_name} className="input py-1 text-sm" placeholder="Dr. Full Name" />
+        <input name="designation" maxLength={80} defaultValue={s?.designation ?? ""} className="input py-1 text-xs" placeholder="Designation" />
+        <input name="division" maxLength={120} defaultValue={s?.division ?? ""} className="input py-1 text-xs" placeholder="Division" />
+        <select name="profile_id" defaultValue={s?.profile_id ?? ""} className="input py-1 text-xs" title="Their ReConnect account">
+          <option value="">Not on ReConnect</option>
+          {faculty.map((x) => <option key={x.id} value={x.id}>✓ {x.full_name}</option>)}
+        </select>
+        <label className="flex items-center gap-1 text-xs whitespace-nowrap">
+          <input type="checkbox" name="is_current" defaultChecked={s ? s.is_current : true} /> Current
+        </label>
+      </>
+    );
+    return (
+      <section className="space-y-4">
+        <p className="text-sm text-stone-600">
+          This list powers the searchable <b>PI / Lab</b> picker on the application and profile forms.
+          Link a scientist to their ReConnect account so students who pick them can be approved by them directly.
+        </p>
+        <form className="flex flex-wrap gap-2">
+          <input type="hidden" name="tab" value="scientists" />
+          <input name="q" defaultValue={sp.q} className="input max-w-xs" placeholder="Search name or division…" />
+          <select name="show" defaultValue={sp.show ?? ""} className="input max-w-44">
+            <option value="">Everyone</option><option value="current">Current only</option>
+            <option value="former">Former only</option><option value="unlinked">Not on ReConnect</option>
+          </select>
+          <button className="btn">Search</button>
+        </form>
+        <ul className="card divide-y divide-stone-100 p-0">
+          <li className="px-4 py-3">
+            <form action={adminSaveScientist} className="grid items-center gap-2 sm:grid-cols-[2fr_1.3fr_1.5fr_1.3fr_auto_auto]">
+              <Hidden /><Fields /><button className="btn py-1 text-xs">Add</button>
+            </form>
+          </li>
+          {rows.length === 0 && <li className="p-4 text-sm text-stone-500">No scientists found.</li>}
+          {rows.map((s) => (
+            <li key={s.id} className="px-4 py-2">
+              <form action={adminSaveScientist} className="grid items-center gap-2 sm:grid-cols-[2fr_1.3fr_1.5fr_1.3fr_auto_auto_auto]">
+                <input type="hidden" name="id" value={s.id} /><Hidden /><Fields s={s} />
+                <button className="btn-ghost py-1 text-xs">Save</button>
+                <button formAction={adminDeleteScientist} className="btn-ghost py-1 text-xs text-red-700"
+                  title={s.profile_id ? `Linked to ${facName.get(s.profile_id) ?? "a member"}` : undefined}>Remove</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-stone-500">{rows.length} shown. Only verified faculty members can be linked to a scientist.</p>
+        <details className="card">
+          <summary className="cursor-pointer font-semibold">Bulk add or update</summary>
+          <form action={adminImportScientists} className="mt-3 space-y-2">
+            <p className="text-sm text-stone-600">
+              One scientist per line: <code>Name | Designation | Division | current or former</code>. Only the name is required.
+              Names already on the list are updated (matched ignoring capitals).
+            </p>
+            <textarea name="lines" rows={8} maxLength={200000} className="input font-mono text-xs"
+              placeholder={"Dr. A. B. Example | Scientist E | Cancer Research | current\nDr. C. Former | | | former"} />
+            <button className="btn">Import</button>
+          </form>
+        </details>
       </section>
     );
   }

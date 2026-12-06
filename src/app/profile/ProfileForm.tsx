@@ -2,7 +2,8 @@
 import { useActionState } from "react";
 import { updateProfile } from "@/app/actions";
 import { DIVISIONS, PROGRAMS } from "@/lib/constants";
-import type { Profile } from "@/lib/types";
+import type { Profile, Scientist } from "@/lib/types";
+import { PiPicker } from "@/components/PiPicker";
 import { AvatarInput } from "@/components/AvatarInput";
 
 function Field({ name, label, d, type = "text", span, placeholder }:
@@ -17,8 +18,8 @@ function Field({ name, label, d, type = "text", span, placeholder }:
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-export function ProfileForm({ p, email, showEmail, birthday }:
-  { p: Profile; email: string | null; showEmail: boolean; birthday: { day: number | null; month: number | null; visible: boolean } }) {
+export function ProfileForm({ p, email, showEmail, birthday, scientists }:
+  { p: Profile; scientists: Scientist[]; email: string | null; showEmail: boolean; birthday: { day: number | null; month: number | null; visible: boolean } }) {
   const [state, action, busy] = useActionState(updateProfile, {});
   return (
     <form action={action} className="space-y-6">
@@ -31,7 +32,9 @@ export function ProfileForm({ p, email, showEmail, birthday }:
         <Field name="full_name" label="Full name" d={p.full_name} span />
         <Field name="batch_year" label="Year joined" d={p.batch_year} type="number" />
         <Field name="end_year" label="Year left" d={p.end_year} type="number" />
-        <Field name="pi_name" label="PI / Lab" d={p.pi_name} />
+        <div className="sm:col-span-2">
+          <PiPicker scientists={scientists} label="PI / Lab" defaultName={p.pi_name} />
+        </div>
         <div>
           <label className="label" htmlFor="division">Division</label>
           <input id="division" name="division" list="divs" defaultValue={p.division ?? ""} className="input" />

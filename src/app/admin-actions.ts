@@ -44,3 +44,47 @@ export async function superSetAdminRole(f: FormData) {
   const { error } = await supabase.rpc("set_admin_role", { target, new_role: role === "remove" ? null : role });
   back("admins", error, role === "remove" ? "Admin rights removed." : "Admin role updated.");
 }
+
+// ─── Scientists (the PI / Lab list) ───
+const field = (f: FormData, k: string, max: number) => String(f.get(k) ?? "").trim().replace(/\s+/g, " ").slice(0, max) || null;
+const backSci = (q: string) => `scientists${q ? `&q=${encodeURIComponent(q.slice(0, 80))}` : ""}`;
+
+export async function adminSaveScientist(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(f.get("id") ?? "");
+  const q = String(f.get("q") ?? "");
+  const full_name = field(f, "full_name", 120);
+  if (!full_name || full_name.length < 3) back(backSci(q), { code: "P0001", message: "Enter the scientist's full name." });
+  const link = String(f.get("profile_id") ?? "");
+  const row = {
+    full_name,
+    designation: field(f, "designation", 80),
+    division: field(f, "division", 120),
+    is_current: f.get("is_current") === "on",
+    profile_id: UUID.test(link) ? link : null,
+  };
+  if (id && !UUID.test(id)) back("scientists", { message: "Bad request" });
+  const { error } = id
+    ? await supabase.from("scientists").update(row).eq("id", id)
+    : await supabase.from("scientists").insert(row);
+  if (error?.code === "23505") {
+    back(backSci(q), { code: "P0001", message: "Someone with that name is already on the list." });
+  }
+  back(backSci(q), error, id ? "Scientist updated." : "Scientist added.");
+}
+
+export async function adminDeleteScientist(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(f.get("id") ?? "");
+  if (!UUID.test(id)) back("scientists", { message: "Bad request" });
+  const { error } = await supabase.from("scientists").delete().eq("id", id);
+  back(backSci(String(f.get("q") ?? "")), error, "Scientist removed from the list.");
+}
+
+export async function adminImportScientists(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const lines = String(f.get("lines") ?? "").slice(0, 200_000);
+  if (!lines.trim()) back("scientists", { code: "P0001", message: "Paste at least one line." });
+  const { data, error } = await supabase.rpc("admin_import_scientists", { lines });
+  back("scientists", error, `${data ?? 0} entries added or updated.`);
+}

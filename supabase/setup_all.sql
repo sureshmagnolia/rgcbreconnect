@@ -1,9 +1,9 @@
--- RGCB ReConnect: complete database setup (migrations 0001 to 0006 in one file).
--- Paste into Supabase, SQL Editor, New query, then Run. Runs as one transaction: all or nothing.
--- Only for a fresh project. If you already ran some numbered files, run only the remaining ones instead.
+-- RGCB ReConnect — complete database setup (migrations 0001–0008) in one transaction.
+-- New project: paste this whole file into Supabase → SQL Editor → Run.
+-- Already ran an earlier setup_all.sql? Run only 0007_scientists.sql and then 0008_seed_scientists.sql.
 begin;
 
--- ================= 0001_init.sql =================
+-- ════════ 0001_init.sql ════════
 -- RGCB ReConnect — initial schema
 -- Independent alumni initiative; not an official BRIC-RGCB system.
 --
@@ -304,7 +304,7 @@ grant execute on function search_roster(text), visible_email(uuid),
   review_join_request(uuid, boolean, text) to authenticated;
 grant execute on function community_stats() to anon, authenticated;
 
--- ================= 0002_endorsements_avatars.sql =================
+-- ════════ 0002_endorsements_avatars.sql ════════
 -- RGCB ReConnect — endorsement-based approval + tiny profile photos
 --
 -- Workflow
@@ -476,7 +476,7 @@ revoke all on function pending_applications(), pending_application_count(), my_e
 grant execute on function pending_applications(), pending_application_count(), my_endorsements(),
   request_is_open_for_me(uuid), owns_request(uuid) to authenticated;
 
--- ================= 0003_faculty_supervisors.sql =================
+-- ════════ 0003_faculty_supervisors.sql ════════
 -- RGCB ReConnect — faculty can approve their own students
 --
 -- * Applicants pick their PI from the list of verified faculty (or type a name if not listed).
@@ -589,7 +589,7 @@ revoke all on function is_faculty(), faculty_directory(), endorse_as_supervisor(
 grant execute on function is_faculty(), faculty_directory(), endorse_as_supervisor(uuid),
   pending_applications() to authenticated;
 
--- ================= 0004_security_hardening.sql =================
+-- ════════ 0004_security_hardening.sql ════════
 -- RGCB ReConnect — security hardening
 --
 -- The anon key is public, so anyone can call the database API directly and skip the
@@ -689,7 +689,7 @@ create trigger rl_endorse     before insert on endorsements     for each row exe
 revoke all on function enforce_rate_limit(), join_requests_before_insert(),
   endorsements_after_insert(), profiles_before_write(), profiles_guard() from public, anon, authenticated;
 
--- ================= 0005_social.sql =================
+-- ════════ 0005_social.sql ════════
 -- RGCB ReConnect — private social layer: birthdays, posts, reactions, comments,
 -- notifications, Drive-backed media.
 -- Everything is members-only (RLS); birthdays live in the owner-only profile_contacts table.
@@ -895,7 +895,7 @@ revoke all on function upcoming_birthdays(date, int), batch_leaderboard(), owns_
 grant execute on function upcoming_birthdays(date, int), batch_leaderboard(), owns_all_media(uuid[]),
   is_post_author(uuid) to authenticated;
 
--- ================= 0006_admin_roles.sql =================
+-- ════════ 0006_admin_roles.sql ════════
 -- RGCB ReConnect — two admin levels + audit log
 --
 --   super_admin: everything an admin can do, plus adding, removing and promoting admins.
@@ -1035,5 +1035,213 @@ revoke all on function set_admin_role(uuid, text), admin_set_member_status(uuid,
   admin_set_member_program(uuid, program_type), is_super_admin() from public, anon;
 grant execute on function set_admin_role(uuid, text), admin_set_member_status(uuid, member_status, text),
   admin_set_member_program(uuid, program_type), is_super_admin() to authenticated;
+
+-- ════════ 0007_scientists.sql ════════
+-- RGCB ReConnect — directory of RGCB scientists (current and former) for the PI / Lab picker.
+--
+-- * Admins maintain the list in the app (Admin → Scientists), including bulk paste.
+-- * Anyone signed in can read it (names are public on RGCB's website) so applicants can pick their PI.
+-- * A scientist can be linked to their ReConnect account. Then applicants who pick them are linked
+--   as supervisor, and that faculty member can approve their own students (see 0003).
+-- * Faculty applying to join pick themselves from the list; on approval their account is linked.
+
+create table scientists (
+  id          uuid primary key default gen_random_uuid(),
+  full_name   text not null check (length(btrim(full_name)) between 3 and 120),
+  designation text check (length(designation) <= 80),
+  division    text check (length(division) <= 120),
+  is_current  boolean not null default true,
+  profile_id  uuid unique references profiles on delete set null,
+  created_at  timestamptz not null default now()
+);
+create unique index scientists_name_uq on scientists (lower(btrim(full_name)));
+alter table scientists enable row level security;
+grant select, insert, update, delete on scientists to authenticated;  -- RLS below decides what each user may do
+create policy scientists_read  on scientists for select using (auth.uid() is not null);
+create policy scientists_admin on scientists for all using (is_admin()) with check (is_admin());
+
+-- Name without titles or punctuation, for matching "Dr. K. Santhosh Kumar" to "Santhosh Kumar K".
+create function name_key(n text) returns text language sql immutable as $$
+  select array_to_string(array(
+    select w from unnest(string_to_array(
+      btrim(regexp_replace(regexp_replace(lower(coalesce(n, '')), '^\s*((professor|prof|dr)\.?\s+)+', ''), '[^a-z]+', ' ', 'g')), ' ')) w
+    where w <> '' order by w), ' ');
+$$;
+
+-- Admin edits: a linked account must be a verified faculty member; every change is audited.
+create function scientists_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op <> 'DELETE' then
+    new.full_name := btrim(regexp_replace(new.full_name, '\s+', ' ', 'g'));
+    if new.profile_id is not null and not exists (
+         select 1 from profiles where id = new.profile_id and program = 'faculty' and status = 'verified') then
+      raise exception 'Only a verified faculty member can be linked to a scientist';
+    end if;
+  end if;
+  if auth.uid() is not null and coalesce(current_setting('rc.bulk', true), '') <> '1' then
+    perform audit('scientist_' || lower(tg_op) || 'd', null,
+                  case when tg_op = 'DELETE' then old.full_name else new.full_name end);
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+create trigger scientists_guard before insert or update or delete on scientists
+  for each row execute function scientists_guard();
+
+alter table join_requests add column scientist_id uuid references scientists on delete set null;
+
+-- Picking a PI from the list fills the PI name and, if that scientist has a verified faculty
+-- account, links them as supervisor. Faculty applicants are picking *themselves* (their own lab).
+create function join_requests_link_scientist() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare s scientists;
+begin
+  if new.scientist_id is null then return new; end if;
+  select * into s from scientists where id = new.scientist_id;
+  if not found then new.scientist_id := null; return new; end if;
+  if new.program = 'faculty' then
+    new.pi_name := s.full_name;   -- their own lab; moderators see which scientist they claim to be
+    new.supervisor_id := null;
+  else
+    new.pi_name := s.full_name;
+    new.supervisor_id := (select p.id from profiles p
+                          where p.id = s.profile_id and p.status = 'verified' and p.program = 'faculty');
+  end if;
+  return new;
+end $$;
+create trigger join_requests_scientist before insert on join_requests
+  for each row execute function join_requests_link_scientist();
+
+-- When a faculty application is approved, link the scientist entry to the new account.
+create function join_requests_link_faculty() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'approved' and old.status is distinct from 'approved'
+     and new.program = 'faculty' and new.scientist_id is not null and new.profile_id is not null then
+    update scientists set profile_id = new.profile_id
+     where id = new.scientist_id and profile_id is null
+       and not exists (select 1 from scientists where profile_id = new.profile_id);
+  end if;
+  return null;
+end $$;
+create trigger join_requests_faculty_link after update on join_requests
+  for each row execute function join_requests_link_faculty();
+
+-- Admin bulk import: one scientist per line, "Name | Designation | Division | current/former".
+-- Existing names (case-insensitive) are updated, new ones added. Returns how many lines were applied.
+create function admin_import_scientists(lines text) returns int
+language plpgsql security definer set search_path = public as $$
+declare l text; parts text[]; n int := 0; nm text;
+begin
+  if not is_admin() then raise exception 'Admins only'; end if;
+  if length(lines) > 200000 then raise exception 'Too much text at once (max ~2000 lines)'; end if;
+  perform set_config('rc.bulk', '1', true);
+  foreach l in array string_to_array(replace(lines, E'\r', ''), E'\n') loop
+    l := btrim(l);
+    continue when l = '' or l like '#%';
+    parts := string_to_array(l, '|');
+    nm := btrim(regexp_replace(parts[1], '\s+', ' ', 'g'));
+    continue when length(nm) < 3 or length(nm) > 120;
+    insert into scientists (full_name, designation, division, is_current)
+    values (nm, nullif(btrim(left(parts[2], 80)), ''), nullif(btrim(left(parts[3], 120)), ''),
+            coalesce(lower(btrim(parts[4])) not in ('former', 'retired', 'past', 'emeritus', 'no', 'false'), true))
+    on conflict (lower(btrim(full_name))) do update
+      set designation = coalesce(excluded.designation, scientists.designation),
+          division    = coalesce(excluded.division, scientists.division),
+          is_current  = excluded.is_current;
+    n := n + 1;
+  end loop;
+  perform set_config('rc.bulk', '', true);
+  perform audit('scientists_imported', null, n || ' entries');
+  return n;
+end $$;
+
+revoke all on function join_requests_link_scientist(), join_requests_link_faculty(), scientists_guard() from public, anon, authenticated;
+revoke all on function admin_import_scientists(text) from public, anon;
+grant execute on function admin_import_scientists(text) to authenticated;
+
+-- ════════ 0008_seed_scientists.sql ════════
+-- RGCB ReConnect — seed the scientist list (safe to re-run; existing names are left as they are).
+-- Current: https://rgcb.res.in/scientist_directory · Former: PhD guides on https://rgcb.res.in/alumni (read 2026-12-06).
+-- Admins can correct or extend it in the app (Admin → Scientists).
+insert into scientists (full_name, designation, division, is_current) values
+  ('Dr. Ananthalakshmy Sundararaman', 'Scientist C & DBT-Ramalingaswami Fellow', 'Cardiovascular Diseases & Diabetes Biology', true),
+  ('Dr. Anish Kundu', 'Scientist C', 'Plant Biotechnology & Disease Biology', true),
+  ('Dr. Ani V. Das', 'Senior Program Scientist', 'Cancer Research', true),
+  ('Dr. Arun Sankaradoss', 'Scientist C', 'Pathogen Biology', true),
+  ('Dr. S. Asha Nair', 'Scientist G & Dean (Research Administration & Faculty Affairs)', 'Cancer Research', true),
+  ('Dr. Beena Pillai', 'Director', 'Neurobiology', true),
+  ('Dr. Debanjan Bhowmik', 'Scientist C', 'Transdisciplinary Biology', true),
+  ('Dr. Debasree Dutta', 'Scientist F', 'Regenerative Biology', true),
+  ('Dr. Devasena Anantharaman', 'Scientist F & Wellcome Trust-India Alliance Intermediate Fellow', 'Cancer Research', true),
+  ('Dr. Dileep Vasudevan', 'Scientist F & Associate Dean (Academic Affairs)', 'Transdisciplinary Biology', true),
+  ('Dr. K. B. Harikumar', 'Scientist F', 'Cancer Research', true),
+  ('Dr. Jackson James', 'Scientist G', 'Regenerative Biology', true),
+  ('Dr. John Bernet Johnson', 'Scientist E-II', 'Pathogen Biology', true),
+  ('Dr. Karthik Subramanian', 'Scientist E-I', 'Pathogen Biology', true),
+  ('Dr. Karthika Rajeeve', 'Scientist E-I', 'Pathogen Biology', true),
+  ('Dr. Kathiresan Natarajan', 'Scientist E-I', 'Transdisciplinary Biology', true),
+  ('Dr. Leny Jose', 'Scientist E-I', 'Pathogen Biology', true),
+  ('Dr. N. G. Lightson', 'Scientist E-I', 'Transdisciplinary Biology', true),
+  ('Dr. K. R. Mahendran', 'Scientist E-II', 'Transdisciplinary Biology', true),
+  ('Dr. S. Manjula', 'Scientist G', 'Plant Biotechnology & Disease Biology', true),
+  ('Dr. Moumita Srivastava', 'Scientist C', 'Plant Biotechnology & Disease Biology', true),
+  ('Dr. Nagarjun Narayanaswamy', 'Scientist C', 'Transdisciplinary Biology', true),
+  ('Dr. Pallabi Mitra', 'Scientist C', 'Pathogen Biology', true),
+  ('Dr. Parijat Senapati', 'Scientist C & DBT-Ramalingaswami Fellow', 'Cancer Research', true),
+  ('Dr. Priya Srinivas', 'Scientist G', 'Cancer Research', true),
+  ('Dr. R. Radhakrishnan', 'Scientist G & Head, LMMD', null, true),
+  ('Dr. Rajeeve Sivadasan', 'DBT-Ramalingaswami Faculty Fellow', 'Neurobiology', true),
+  ('Dr. Rajesh Chandramohanadas', 'Scientist F', 'Pathogen Biology', true),
+  ('Dr. Rakesh S. Laishram', 'Scientist F & Dean (Academic Affairs)', 'Cardiovascular Diseases & Diabetes Biology', true),
+  ('Dr. Ramesh Pothuraju', 'Scientist C', 'Cancer Research', true),
+  ('Dr. Rashmi Mishra', 'Scientist E-II', 'Neurobiology', true),
+  ('Dr. T. R. Santhosh Kumar', 'Scientist G', 'Cancer Research', true),
+  ('Dr. Shijulal Nelson Sathi', 'Scientist E-I & Co-ordinator, Bioinformatics Facility', 'Transdisciplinary Biology', true),
+  ('Dr. E. Sreekumar', 'Scientist G', 'Pathogen Biology', true),
+  ('Dr. Sunil Martin', 'Scientist E-II', 'Cancer Research', true),
+  ('Dr. Tessy Thomas Maliekal', 'Scientist F', 'Cancer Research', true),
+  ('Dr. G. S. Vinod Kumar', 'Scientist F', 'Cancer Research', true),
+  ('Dr. Abdul Jaleel K. A.', null, null, false),
+  ('Dr. Arumugam Rajavelu', null, null, false),
+  ('Dr. C. C. Kartha', null, null, false),
+  ('Dr. D. Karunagaran', null, null, false),
+  ('Dr. D. V. Singh', null, null, false),
+  ('Dr. E. V. Soniya', null, null, false),
+  ('Dr. G. Pradeep Kumar', null, null, false),
+  ('Dr. G. Purushothama', null, null, false),
+  ('Dr. George Thomas', null, null, false),
+  ('Dr. K. Harikrishnan', null, null, false),
+  ('Dr. K. Santhosh Kumar', null, null, false),
+  ('Dr. M. R. Das', null, null, false),
+  ('Prof. M. Radhakrishna Pillai', null, null, false),
+  ('Dr. Malini Laloraya', null, null, false),
+  ('Dr. Moinak Banerjee', null, null, false),
+  ('Dr. N. S. Banerjee', null, null, false),
+  ('Dr. Paul Murugan', null, null, false),
+  ('Dr. R. Ajay Kumar', null, null, false),
+  ('Dr. R. V. Omkumar', null, null, false),
+  ('Dr. R. V. Thampan', null, null, false),
+  ('Dr. Radhika Nair', null, null, false),
+  ('Dr. Ruby John Anto', null, null, false),
+  ('Dr. Sabu Thomas', null, null, false),
+  ('Dr. Sanil George', null, null, false),
+  ('Dr. Sathish Mundayoor', null, null, false),
+  ('Dr. Sreeja S.', null, null, false),
+  ('Dr. Sugunan', null, null, false),
+  ('Dr. Sumi S.', null, null, false),
+  ('Dr. Suparna Sengupta', null, null, false),
+  ('Dr. Surya Ramachandran', null, null, false),
+  ('Dr. T. J. Rasool', null, null, false),
+  ('Dr. Umasankar P. K.', null, null, false),
+  ('Dr. V. V. Asha', null, null, false)
+on conflict (lower(btrim(full_name))) do nothing;
+
+-- Link faculty who are already members, where exactly one verified faculty profile has the same name.
+update scientists s set profile_id = m.pid
+from (select name_key(full_name) k, min(id::text)::uuid pid from profiles
+      where program = 'faculty' and status = 'verified' group by 1 having count(*) = 1) m
+where s.profile_id is null and name_key(s.full_name) = m.k
+  and not exists (select 1 from scientists x where x.profile_id = m.pid);
 
 commit;

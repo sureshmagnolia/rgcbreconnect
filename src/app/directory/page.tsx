@@ -3,6 +3,7 @@ import { requireVerified } from "@/lib/auth";
 import { DIVISIONS, PROGRAMS } from "@/lib/constants";
 import { ProfileCard } from "@/components/ProfileCard";
 import type { Profile } from "@/lib/types";
+import { loadScientists } from "@/lib/scientists";
 
 export const metadata = { title: "Directory" };
 const PAGE = 30;
@@ -22,7 +23,10 @@ export default async function Directory({ searchParams }: { searchParams: Promis
   if (sp.q) query = query.textSearch("search", sp.q, { type: "websearch", config: "english" });
   if (sp.program && sp.program in PROGRAMS) query = query.eq("program", sp.program);
   if (sp.division) query = query.eq("division", sp.division);
-  if (sp.pi) query = query.ilike("pi_name", `%${sp.pi}%`);
+  // "Dr. Ruby John Anto" should also find profiles that typed "Ruby John Anto".
+  const pi = sp.pi?.replace(/^\s*((professor|prof|dr)\.?\s+)+/i, "").replace(/[%_\\]/g, "").trim();
+  if (pi) query = query.ilike("pi_name", `%${pi}%`);
+  const scientists = await loadScientists(supabase);
   if (sp.batch && /^\d{4}$/.test(sp.batch)) query = query.eq("batch_year", Number(sp.batch));
   if (sp.country) query = query.ilike("country", sp.country);
   if (sp.city) query = query.ilike("city", `%${sp.city}%`);
@@ -57,7 +61,8 @@ export default async function Directory({ searchParams }: { searchParams: Promis
           </div>
           <div>
             <label className="label" htmlFor="pi">PI / Lab</label>
-            <input id="pi" name="pi" defaultValue={sp.pi} className="input" />
+            <input id="pi" name="pi" defaultValue={sp.pi} className="input" list="pi-list" placeholder="Type to search scientists" />
+            <datalist id="pi-list">{scientists.map((s) => <option key={s.id} value={s.full_name}>{s.is_current ? "Current" : "Former"}</option>)}</datalist>
           </div>
           <div>
             <label className="label" htmlFor="program">Program</label>

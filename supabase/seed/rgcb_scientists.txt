@@ -1,0 +1,72 @@
+# RGCB scientists for the PI / Lab picker. Format: Name | Designation | Division | current/former
+# Current: https://rgcb.res.in/scientist_directory · Former: PhD guides on https://rgcb.res.in/alumni (read 2026-12-06)
+Dr. Ananthalakshmy Sundararaman | Scientist C & DBT-Ramalingaswami Fellow | Cardiovascular Diseases & Diabetes Biology | current
+Dr. Anish Kundu | Scientist C | Plant Biotechnology & Disease Biology | current
+Dr. Ani V. Das | Senior Program Scientist | Cancer Research | current
+Dr. Arun Sankaradoss | Scientist C | Pathogen Biology | current
+Dr. S. Asha Nair | Scientist G & Dean (Research Administration & Faculty Affairs) | Cancer Research | current
+Dr. Beena Pillai | Director | Neurobiology | current
+Dr. Debanjan Bhowmik | Scientist C | Transdisciplinary Biology | current
+Dr. Debasree Dutta | Scientist F | Regenerative Biology | current
+Dr. Devasena Anantharaman | Scientist F & Wellcome Trust-India Alliance Intermediate Fellow | Cancer Research | current
+Dr. Dileep Vasudevan | Scientist F & Associate Dean (Academic Affairs) | Transdisciplinary Biology | current
+Dr. K. B. Harikumar | Scientist F | Cancer Research | current
+Dr. Jackson James | Scientist G | Regenerative Biology | current
+Dr. John Bernet Johnson | Scientist E-II | Pathogen Biology | current
+Dr. Karthik Subramanian | Scientist E-I | Pathogen Biology | current
+Dr. Karthika Rajeeve | Scientist E-I | Pathogen Biology | current
+Dr. Kathiresan Natarajan | Scientist E-I | Transdisciplinary Biology | current
+Dr. Leny Jose | Scientist E-I | Pathogen Biology | current
+Dr. N. G. Lightson | Scientist E-I | Transdisciplinary Biology | current
+Dr. K. R. Mahendran | Scientist E-II | Transdisciplinary Biology | current
+Dr. S. Manjula | Scientist G | Plant Biotechnology & Disease Biology | current
+Dr. Moumita Srivastava | Scientist C | Plant Biotechnology & Disease Biology | current
+Dr. Nagarjun Narayanaswamy | Scientist C | Transdisciplinary Biology | current
+Dr. Pallabi Mitra | Scientist C | Pathogen Biology | current
+Dr. Parijat Senapati | Scientist C & DBT-Ramalingaswami Fellow | Cancer Research | current
+Dr. Priya Srinivas | Scientist G | Cancer Research | current
+Dr. R. Radhakrishnan | Scientist G & Head, LMMD |  | current
+Dr. Rajeeve Sivadasan | DBT-Ramalingaswami Faculty Fellow | Neurobiology | current
+Dr. Rajesh Chandramohanadas | Scientist F | Pathogen Biology | current
+Dr. Rakesh S. Laishram | Scientist F & Dean (Academic Affairs) | Cardiovascular Diseases & Diabetes Biology | current
+Dr. Ramesh Pothuraju | Scientist C | Cancer Research | current
+Dr. Rashmi Mishra | Scientist E-II | Neurobiology | current
+Dr. T. R. Santhosh Kumar | Scientist G | Cancer Research | current
+Dr. Shijulal Nelson Sathi | Scientist E-I & Co-ordinator, Bioinformatics Facility | Transdisciplinary Biology | current
+Dr. E. Sreekumar | Scientist G | Pathogen Biology | current
+Dr. Sunil Martin | Scientist E-II | Cancer Research | current
+Dr. Tessy Thomas Maliekal | Scientist F | Cancer Research | current
+Dr. G. S. Vinod Kumar | Scientist F | Cancer Research | current
+Dr. Abdul Jaleel K. A. |  |  | former
+Dr. Arumugam Rajavelu |  |  | former
+Dr. C. C. Kartha |  |  | former
+Dr. D. Karunagaran |  |  | former
+Dr. D. V. Singh |  |  | former
+Dr. E. V. Soniya |  |  | former
+Dr. G. Pradeep Kumar |  |  | former
+Dr. G. Purushothama |  |  | former
+Dr. George Thomas |  |  | former
+Dr. K. Harikrishnan |  |  | former
+Dr. K. Santhosh Kumar |  |  | former
+Dr. M. R. Das |  |  | former
+Prof. M. Radhakrishna Pillai |  |  | former
+Dr. Malini Laloraya |  |  | former
+Dr. Moinak Banerjee |  |  | former
+Dr. N. S. Banerjee |  |  | former
+Dr. Paul Murugan |  |  | former
+Dr. R. Ajay Kumar |  |  | former
+Dr. R. V. Omkumar |  |  | former
+Dr. R. V. Thampan |  |  | former
+Dr. Radhika Nair |  |  | former
+Dr. Ruby John Anto |  |  | former
+Dr. Sabu Thomas |  |  | former
+Dr. Sanil George |  |  | former
+Dr. Sathish Mundayoor |  |  | former
+Dr. Sreeja S. |  |  | former
+Dr. Sugunan |  |  | former
+Dr. Sumi S. |  |  | former
+Dr. Suparna Sengupta |  |  | former
+Dr. Surya Ramachandran |  |  | former
+Dr. T. J. Rasool |  |  | former
+Dr. Umasankar P. K. |  |  | former
+Dr. V. V. Asha |  |  | former

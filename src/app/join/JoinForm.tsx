@@ -2,15 +2,15 @@
 import { useActionState, useState } from "react";
 import { submitJoinRequest } from "@/app/actions";
 import { DIVISIONS, PROGRAMS } from "@/lib/constants";
-import type { FacultyEntry, JoinRequest } from "@/lib/types";
+import type { JoinRequest, Scientist } from "@/lib/types";
+import { PiPicker } from "@/components/PiPicker";
 import { AvatarInput } from "@/components/AvatarInput";
 
-export function JoinForm({ email, defaultName, previous, faculty }:
-  { email: string; defaultName: string; previous: JoinRequest | null; faculty: FacultyEntry[] }) {
+export function JoinForm({ email, defaultName, previous, scientists }:
+  { email: string; defaultName: string; previous: JoinRequest | null; scientists: Scientist[] }) {
   const [state, action, busy] = useActionState(submitJoinRequest, {});
   const [name, setName] = useState(previous?.full_name ?? defaultName);
   const [program, setProgram] = useState<string>(previous?.program ?? "");
-  const [supervisor, setSupervisor] = useState(previous?.supervisor_id ?? "");
   const isFaculty = program === "faculty";
 
   return (
@@ -51,34 +51,22 @@ export function JoinForm({ email, defaultName, previous, faculty }:
             defaultValue={previous?.end_year ?? ""} />
         </div>
         {isFaculty ? (
-          <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
-            Faculty accounts can approve their own students, so moderators verify every faculty application
-            personally. Member endorsements help, but they don&apos;t approve a faculty application on their own.
-          </p>
+          <div className="space-y-2 sm:col-span-2">
+            <PiPicker key="self" mode="self" scientists={scientists} label="Which RGCB scientist are you?"
+              defaultId={previous?.scientist_id} />
+            <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+              Faculty accounts can approve their own students, so moderators verify every faculty application
+              personally. Member endorsements help, but they don&apos;t approve a faculty application on their own.
+            </p>
+          </div>
         ) : (
-          <>
-            {faculty.length > 0 && (
-              <div className="sm:col-span-2">
-                <label className="label" htmlFor="supervisor_id">Your PI / supervisor</label>
-                <select id="supervisor_id" name="supervisor_id" className="input" value={supervisor}
-                  onChange={(e) => setSupervisor(e.target.value)}>
-                  <option value="">Not listed / not applicable</option>
-                  {faculty.map((x) => (
-                    <option key={x.id} value={x.id}>{x.full_name}{x.division ? ` (${x.division})` : ""}</option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs text-stone-500">
-                  These faculty are already members. If you pick yours, they can approve you directly.
-                </p>
-              </div>
-            )}
-            {!supervisor && (
-              <div className="sm:col-span-2">
-                <label className="label" htmlFor="pi_name">PI / Lab{faculty.length > 0 ? " (if not listed above)" : ""}</label>
-                <input id="pi_name" name="pi_name" className="input" placeholder="Dr. …" defaultValue={previous?.pi_name ?? ""} />
-              </div>
-            )}
-          </>
+          <div className="sm:col-span-2">
+            <PiPicker key="pi" scientists={scientists} label="Your PI / Lab"
+              defaultId={previous?.scientist_id} defaultName={previous?.pi_name} />
+            <p className="mt-1 text-xs text-stone-500">
+              All current and former RGCB scientists are listed. ✓ means they&apos;re on ReConnect and can approve you directly.
+            </p>
+          </div>
         )}
         <div className="sm:col-span-2">
           <label className="label" htmlFor="vouchers">Who at RGCB can vouch for you?</label>
