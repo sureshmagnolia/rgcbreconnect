@@ -6,6 +6,7 @@ import { getViewer, requireAdmin, requireVerified } from "@/lib/auth";
 import { createAdminClient, hasServiceKey } from "@/lib/supabase/admin";
 import { OPPORTUNITY_TYPES, PROGRAMS } from "@/lib/constants";
 import { emailConfigured, sendEmail } from "@/lib/email";
+import { siteUrl } from "@/lib/email-template";
 import { isSmallImage } from "@/lib/image";
 import { deleteFromDrive } from "@/lib/media";
 
@@ -201,13 +202,23 @@ async function notifyIfApproved(requestId: string) {
   const { data: r } = await createAdminClient().from("join_requests")
     .select("email, full_name, status").eq("id", requestId).maybeSingle();
   if (r?.status !== "approved" || !r.email) return;
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteUrl();
   await sendEmail({
     to: r.email,
     subject: "You're in! Welcome to RGCB ReConnect",
-    text: `Hi ${r.full_name.split(" ")[0]},\n\nYour application has been approved. Sign in with Google to ` +
-      `explore the alumni directory, opportunities and more:\n${site}/directory\n\n` +
-      `Please complete your profile so batchmates and labmates can find you.`,
+    content: {
+      theme: "brand", icon: "🎉", heading: "Welcome to RGCB ReConnect",
+      preheader: "Your application has been approved. Your RGCB family is waiting.",
+      greeting: `Hi ${r.full_name.split(" ")[0]},`,
+      paragraphs: [
+        "Your application has been approved: you're now a verified member of the RGCB alumni network.",
+        "Sign in with Google to find your batchmates and labmates, see what everyone is doing now, share opportunities and catch up on community news.",
+        "Take two minutes to complete your profile (photo, current role, city) so your old friends can find you.",
+      ],
+      details: [["Sign in", "With the same Google account you applied with"], ["Start here", "Your profile, then the People directory"]],
+      cta: { label: "Complete your profile", url: `${site}/profile` },
+      reason: "You're receiving this because you applied to join RGCB ReConnect.",
+    },
   });
 }
 
@@ -297,13 +308,20 @@ export async function sendContact(_: FormState, f: FormData): Promise<FormState>
   const { data: contact } = await admin.from("profile_contacts").select("email").eq("profile_id", to_profile).maybeSingle();
   if (!contact?.email) return { ok: "Message saved. This member has no email on file yet." };
 
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteUrl();
+  const sender = profile?.full_name ?? "A verified member";
   const sent = await sendEmail({
     to: contact.email, replyTo: user.email, subject,
-    text: `${profile?.full_name ?? "A verified member"} sent you a message through RGCB ReConnect.\n` +
-      `Reply to this email to answer them directly.\n\n${message}\n\n—\n` +
-      `Their profile: ${site}/members/${profile?.id}\n` +
-      `Your email was not shown to the sender.`,
+    content: {
+      theme: "neutral", icon: "✉️", heading: `A message from ${sender}`,
+      preheader: `${sender} wrote to you through RGCB ReConnect`,
+      paragraphs: [`${sender}, a verified RGCB ReConnect member, sent you this message:`],
+      quote: { text: message, by: sender },
+      cta: { label: "View their profile", url: `${site}/members/${profile?.id}` },
+      note: "Reply to this email to answer them directly.\nYour email address was not shown to the sender.",
+      signoff: "RGCB ReConnect",
+      reason: "Members can message each other through ReConnect without seeing email addresses.",
+    },
   });
   if (!sent) return { ok: "Message saved, but the email could not be sent. A moderator will follow up." };
   await admin.from("contact_requests").update({ delivered_at: new Date().toISOString() }).eq("id", row.id);

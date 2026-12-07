@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
+import { siteUrl } from "@/lib/email-template";
 import { PROGRAMS, todayIST } from "@/lib/constants";
 import { orcidAlerts, pairCoffee } from "@/lib/jobs";
 
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
     .eq("birth_month", m).in("birth_day", days).eq("profiles.status", "verified");
   if (error) { console.error("[cron birthdays]", error.message); return NextResponse.json({ error: "query failed" }, { status: 500 }); }
 
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteUrl();
   let greeted = 0;
   for (const r of rows ?? []) {
     const p = (Array.isArray(r.profiles) ? r.profiles[0] : r.profiles) as
@@ -55,11 +56,19 @@ export async function GET(request: Request) {
       await sendEmail({
         to: r.email,
         subject: `Happy birthday, ${first}! 🎂`,
-        text: `Dear ${first},\n\nWishing you a wonderful birthday from your RGCB family!\n\n` +
-          (roots ? `Everyone from ${roots}, and every corner of the RGCB network, is celebrating you today.\n\n` : "") +
-          `Your friends can send you wishes on your wall:\n${site}/members/${r.profile_id}\n\n` +
-          `Have a great year ahead, in the lab and beyond. 🧬\n\nWith warm wishes,\nRGCB ReConnect\n\n` +
-          `(${PROGRAMS[p.program] ?? ""} · you can turn off birthday visibility on your profile)`,
+        content: {
+          theme: "celebrate", icon: "🎂", heading: `Happy birthday, ${first}!`,
+          preheader: "Wishing you a wonderful day from your RGCB family",
+          greeting: `Dear ${first},`,
+          paragraphs: [
+            "Wishing you a wonderful birthday from your RGCB family!",
+            ...(roots ? [`Everyone from ${roots}, and every corner of the RGCB network, is celebrating you today.`] : []),
+            "Have a great year ahead, in the lab and beyond. 🧬",
+          ],
+          cta: { label: "See your birthday wishes", url: `${site}/members/${r.profile_id}` },
+          note: "Your friends can leave wishes on your wall today.",
+          reason: `${PROGRAMS[p.program] ?? "Member"} · You can hide your birthday on your profile at any time.`,
+        },
       });
     }
   }

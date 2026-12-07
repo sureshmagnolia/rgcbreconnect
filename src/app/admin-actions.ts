@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { PROGRAMS } from "@/lib/constants";
-import { emailConfigured, sendEmail } from "@/lib/email";
+import { emailConfigured, sendEmail, type EmailContent } from "@/lib/email";
+import { siteUrl } from "@/lib/email-template";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -20,10 +21,10 @@ function back(tab: string, error?: { code?: string; message: string } | null, ok
 }
 
 /** Private email to the member only (best effort; nobody else is told). */
-async function tellMember(supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"], pid: string, subject: string, text: string) {
+async function tellMember(supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"], pid: string, subject: string, content: EmailContent) {
   if (!emailConfigured()) return;
   const { data } = await supabase.from("profile_contacts").select("email").eq("profile_id", pid).maybeSingle();
-  if (data?.email) await sendEmail({ to: data.email, subject, text }).catch(() => undefined);
+  if (data?.email) await sendEmail({ to: data.email, subject, content }).catch(() => undefined);
 }
 
 const fmtDate = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(d);
@@ -38,14 +39,20 @@ export async function adminSuspend(f: FormData) {
   if (reason.length < 3) back("members", { code: "P0001", message: "Give a reason. Only the member will see it." });
   const { error } = await supabase.rpc("admin_suspend_member", { pid, reason, days });
   if (!error) {
-    const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-    await tellMember(supabase, pid, days ? "Your access has been paused" : "Your membership has been removed",
-      (days
-        ? `Your access to RGCB ReConnect has been paused until ${fmtDate(new Date(Date.now() + days * 864e5))}.`
-        : "Your membership of RGCB ReConnect has been removed by the moderators.") +
-      `\n\nReason: ${reason}\n\nThis is private: other members have not been told. ` +
-      (days ? "Your access returns automatically when the period ends. " : "") +
-      `If you think this is a mistake, reply to this email or contact the moderators.\n${site}`);
+    const until = days ? fmtDate(new Date(Date.now() + days * 864e5)) : null;
+    await tellMember(supabase, pid, days ? "Your access has been paused" : "Your membership has been removed", {
+      theme: "alert", icon: days ? "⏸️" : "🔒",
+      heading: days ? "Your access has been paused" : "Your membership has been removed",
+      paragraphs: [
+        days ? `Your access to RGCB ReConnect has been paused by the moderators until ${until}.`
+          : "Your membership of RGCB ReConnect has been removed by the moderators.",
+        "This is private: other members have not been told." + (days ? " Your access returns automatically when the period ends." : ""),
+      ],
+      details: [["Reason", reason], ["Until", until ?? "Permanent"]],
+      note: "If you think this is a mistake, reply to this email or contact the moderators.",
+      signoff: "The RGCB ReConnect moderators",
+      reason: "This message was sent only to you.",
+    });
   }
   back("members", error, days ? `Suspended for ${days} days. Only they have been told.` : "Removed. Only they have been told.");
 }
@@ -56,8 +63,12 @@ export async function adminReinstate(f: FormData) {
   if (!UUID.test(pid)) back("members", { message: "Bad request" });
   const { error } = await supabase.rpc("admin_set_member_status", { pid, new_status: "verified", reason: "Reinstated" });
   if (!error) {
-    await tellMember(supabase, pid, "Welcome back to RGCB ReConnect",
-      `Your access to RGCB ReConnect has been restored. Sign in any time:\n${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/home`);
+    await tellMember(supabase, pid, "Welcome back to RGCB ReConnect", {
+      theme: "brand", icon: "🤝", heading: "Welcome back!",
+      paragraphs: ["Your access to RGCB ReConnect has been restored. Your profile and posts are visible to members again.", "Sign in any time to catch up on what you missed."],
+      cta: { label: "Open ReConnect", url: `${siteUrl()}/home` },
+      reason: "This message was sent only to you.",
+    });
   }
   back("members", error, "Reinstated. They have full access again.");
 }
@@ -131,7 +142,18 @@ export async function adminTestEmail() {
   if (!user.email) back("setup", { code: "P0001", message: "Your account has no email address." });
   const ok = await sendEmail({
     to: user.email!, subject: "Test email",
-    text: "This is a test from RGCB ReConnect's Setup check. If you can read this, email is working. 🎉",
+    content: {
+      theme: "brand", icon: "✅", heading: "Email is working",
+      preheader: "A test from RGCB ReConnect's Setup check",
+      paragraphs: [
+        "This is a test from RGCB ReConnect's Setup check. If you can read this, email is working. 🎉",
+        "Below is a sample of the building blocks every ReConnect email uses.",
+      ],
+      quote: { text: "Members' messages appear in a box like this one.", by: "A sample member" },
+      details: [["Sent to", user.email!], ["Route", process.env.RESEND_API_KEY ? "Resend" : "Google Apps Script"], ["Logo", siteUrl() ? "Shown from " + siteUrl() : "Set NEXT_PUBLIC_SITE_URL to show the logo"]],
+      cta: { label: "Back to Setup check", url: `${siteUrl()}/admin?tab=setup` },
+      reason: "You asked for this test from the admin Setup check.",
+    },
   });
   if (!ok) back("setup", { code: "P0001", message: "The test email could not be sent. Check the Apps Script status above and Vercel → Logs for \"[mail via script]\"." });
   back("setup", null, `Test email sent to ${user.email}. Check your inbox (and spam folder).`);

@@ -55,13 +55,22 @@ export async function checkScript(): Promise<ScriptCheck> {
 }
 
 /** Essential email through the same script (sent from the script owner's Gmail). Returns false if not sent. */
-export async function sendViaScript(to: string, subject: string, body: string, replyTo?: string | null): Promise<boolean> {
+export async function sendViaScript(to: string, subject: string, body: string, replyTo?: string | null, html?: string): Promise<boolean> {
   if (!mediaConfigured()) return false;
-  const sha256 = createHash("sha256").update([to, replyTo ?? "", subject, body].join("\n"), "utf8").digest("hex");
+  const send = (withHtml: boolean) => {
+    const parts = [to, replyTo ?? "", subject, body, ...(withHtml ? [html!] : [])];
+    const sha256 = createHash("sha256").update(parts.join("\n"), "utf8").digest("hex");
+    return call("mail", { to, replyTo: replyTo ?? "", subject, body, ...(withHtml ? { html } : {}), sha256 });
+  };
+  const rich = !!html && html.length <= 60000;
   try {
-    await call("mail", { to, replyTo: replyTo ?? "", subject, body, sha256 });
+    await send(rich);
     return true;
   } catch (e) {
+    // A script deployed before HTML support doesn't know the html field (checksum mismatch): send plain text.
+    if (rich && /checksum mismatch/.test((e as Error).message)) {
+      try { await send(false); return true; } catch (e2) { e = e2; }
+    }
     console.error("[mail via script]", (e as Error).message);
     return false;
   }

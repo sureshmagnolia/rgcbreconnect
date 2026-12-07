@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendEmail } from "./email";
+import { siteUrl } from "./email-template";
 
 type Opted = { profile_id: string; email: string | null; profiles: { user_id: string | null; full_name: string; batch_year: number | null; country: string | null; current_org: string | null; status: string } };
 
@@ -35,7 +36,7 @@ export async function pairCoffee(admin: SupabaseClient, today: string): Promise<
   if (pool.length === 1) pairs.push([pool[0], pairs[0][0]]); // odd one out joins the first pair's first person
 
   await admin.from("coffee_pairs").insert(pairs.map(([a, b]) => ({ round, a: a.profile_id, b: b.profile_id })));
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteUrl();
   for (const [a, b] of pairs) {
     await admin.from("notifications").insert([
       { user_id: a.profiles.user_id, kind: "coffee", actor_id: b.profiles.user_id },
@@ -48,10 +49,23 @@ export async function pairCoffee(admin: SupabaseClient, today: string): Promise<
         to: me.email,
         replyTo: other.email ?? undefined,
         subject: `☕ Your RGCB coffee match: ${other.profiles.full_name}`,
-        text: `Hi ${first},\n\nThis month's coffee roulette pairs you with ${other.profiles.full_name}` +
-          `${other.profiles.batch_year ? ` (batch of ${other.profiles.batch_year})` : ""}${other.profiles.current_org ? `, now at ${other.profiles.current_org}` : ""}.\n\n` +
-          `Reply to this email to say hello (it goes straight to them), and find 20 minutes for a video chat this month.\n\n` +
-          `Their profile: ${site}/members/${other.profile_id}\n\nEnjoy!\nRGCB ReConnect\n\n(Turn coffee roulette off any time on your profile.)`,
+        content: {
+          theme: "coffee", icon: "☕", heading: "Your coffee match is here",
+          preheader: `This month you're paired with ${other.profiles.full_name}`,
+          greeting: `Hi ${first},`,
+          paragraphs: [
+            `This month's coffee roulette pairs you with ${other.profiles.full_name}.`,
+            "Reply to this email to say hello (it goes straight to them), and find 20 minutes for a video chat this month.",
+          ],
+          details: [
+            ["Match", other.profiles.full_name],
+            ...(other.profiles.batch_year ? [["Batch", String(other.profiles.batch_year)] as [string, string]] : []),
+            ...(other.profiles.current_org ? [["Now at", other.profiles.current_org] as [string, string]] : []),
+          ],
+          cta: { label: `See ${other.profiles.full_name.split(" ")[0]}'s profile`, url: `${site}/members/${other.profile_id}` },
+          signoff: "Enjoy the chat!\nYour RGCB ReConnect team",
+          reason: "You opted in to coffee roulette. Turn it off any time on your profile.",
+        },
       });
     }
   }

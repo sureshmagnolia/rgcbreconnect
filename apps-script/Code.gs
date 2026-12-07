@@ -62,7 +62,7 @@ function verify_(req) {
 
 /** Setup check for the admin page: can we open the folder, and how much email quota is left today? */
 function check_() {
-  var out = { ok: true, version: 2 };
+  var out = { ok: true, version: 3 };
   try { out.folder = folder_().getName(); } catch (e) { out.ok = false; out.folderError = String(e.message || e); }
   try { out.mailQuota = MailApp.getRemainingDailyQuota(); } catch (e) { out.mailError = String(e.message || e); }
   var props = PropertiesService.getScriptProperties();
@@ -112,12 +112,16 @@ var EMAIL_RE = /^[^\s@<>(),;:"\[\]]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/
 function mail_(req) {
   var to = String(req.to || ''), replyTo = String(req.replyTo || '');
   var subject = String(req.subject || ''), body = String(req.body || '');
+  var html = req.html == null ? null : String(req.html);   // optional branded HTML version
   if (!EMAIL_RE.test(to)) throw new Error('bad recipient');
   if (replyTo && !EMAIL_RE.test(replyTo)) throw new Error('bad reply-to');
   if (!subject || subject.length > 200 || /[\r\n]/.test(subject)) throw new Error('bad subject');
   if (!body || body.length > 10000) throw new Error('bad body');
+  if (html !== null && (!html || html.length > 60000)) throw new Error('bad html');
+  var parts = [to, replyTo, subject, body];
+  if (html !== null) parts.push(html);
   var digest = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
-    [to, replyTo, subject, body].join('\n'), Utilities.Charset.UTF_8));
+    parts.join('\n'), Utilities.Charset.UTF_8));
   if (digest !== req.sha256) throw new Error('checksum mismatch');
 
   // Daily cap, counted per calendar day in India, well inside Gmail's own limit.
@@ -131,6 +135,7 @@ function mail_(req) {
     if (sent >= limit || MailApp.getRemainingDailyQuota() < 1) throw new Error('daily email limit reached');
     var opts = { name: 'RGCB ReConnect' };
     if (replyTo) opts.replyTo = replyTo;
+    if (html !== null) opts.htmlBody = html;   // text body stays as the plain-text alternative
     MailApp.sendEmail(to, subject, body, opts);
     props.setProperty(key, String(sent + 1));
     return { ok: true, left: limit - sent - 1 };

@@ -57,3 +57,5 @@ they're usually well under 1 MB. For videos, share a YouTube or Drive link in th
   messages are still saved in the app, so nothing is lost.
 - **Already deployed an older version of the script?** Paste the new `Code.gs`, then Deploy → Manage deployments
   → Edit → Version: *New version* → Deploy, and approve the new "send email" permission. The URL stays the same.
+- **Branded HTML emails (script version 3):** update to the latest `Code.gs` the same way. Until you do, the app still
+  sends emails, but as plain text only.
