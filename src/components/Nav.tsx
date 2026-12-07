@@ -17,6 +17,7 @@ export async function Nav() {
     { href: "/home", label: "Home", icon: "🏠" },
     { href: "/directory", label: "Directory", icon: "👥" },
     { href: "/community", label: "Community", icon: "🎪" },
+    { href: "/community/polls", label: "Polls", icon: "🗳️" },
     { href: "/opportunities", label: "Opportunities", icon: "💼" },
     { href: "/applications", label: "Applications", icon: "🤝", badge: apps },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: "🛡️", badge: flagged }] : []),

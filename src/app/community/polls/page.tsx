@@ -20,7 +20,8 @@ const left = (iso: string) => {
 
 export default async function Polls() {
   const { supabase, isAdmin, isSuperAdmin } = await requireVerified();
-  const { data } = await supabase.rpc("list_polls", { max: 30 });
+  const { data, error } = await supabase.rpc("list_polls", { max: 30 });
+  const notSetUp = !!error;
   const polls = (data ?? []) as Poll[];
   const open = await Promise.all(polls.map((p) =>
     p.open_votes ? supabase.rpc("poll_open_votes", { p: p.id }).then((r) => (r.data ?? []) as OpenVote[]) : Promise.resolve([] as OpenVote[])));
@@ -35,7 +36,31 @@ export default async function Polls() {
         </p>
       </div>
 
-      {polls.length === 0 && <p className="card text-center text-stone-500">No polls yet. {isAdmin ? "Create the first one below." : "Check back soon!"}</p>}
+      {notSetUp && (
+        <p className="card border-amber-300 bg-amber-50 text-sm text-amber-800">
+          {isAdmin
+            ? <>Polls aren&apos;t set up in the database yet. Run <code>supabase/migrations/0012_polls.sql</code> in Supabase → SQL Editor, then reload this page.</>
+            : "Polls will be available soon."}
+        </p>
+      )}
+      {!notSetUp && isAdmin && (
+        <details className="card" open={polls.length === 0}>
+          <summary className="cursor-pointer font-semibold">➕ Create a new poll (moderators)</summary>
+          <ActionForm action={adminCreatePoll} submit="Publish poll" className="mt-3 space-y-3">
+            <div><label className="label" htmlFor="question">Question or statement</label>
+              <textarea id="question" name="question" required rows={2} maxLength={300} className="input"
+                placeholder="We should hold the 2027 alumni reunion at RGCB in December." /></div>
+            <div><label className="label" htmlFor="details">Background (optional)</label>
+              <textarea id="details" name="details" rows={3} maxLength={3000} className="input" /></div>
+            <div><label className="label" htmlFor="days">Voting open for</label>
+              <select id="days" name="days" defaultValue="7" className="input max-w-40">
+                {[3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} days</option>)}
+              </select></div>
+            <p className="text-xs text-stone-500">Members vote Agree / Don&apos;t agree / Neutral / Something else to say. All members are notified.</p>
+          </ActionForm>
+        </details>
+      )}
+      {!notSetUp && polls.length === 0 && <p className="card text-center text-stone-500">No polls yet. {isAdmin ? "Create the first one above: members can vote as soon as it's published." : "Check back soon! You'll get a notification when a poll opens."}</p>}
 
       {polls.map((p, i) => {
         const secret = p.total - p.open_votes;
@@ -112,24 +137,6 @@ export default async function Polls() {
           </article>
         );
       })}
-
-      {isAdmin && (
-        <details className="card">
-          <summary className="cursor-pointer font-semibold">➕ New poll (moderators)</summary>
-          <ActionForm action={adminCreatePoll} submit="Publish poll" className="mt-3 space-y-3">
-            <div><label className="label" htmlFor="question">Question or statement</label>
-              <textarea id="question" name="question" required rows={2} maxLength={300} className="input"
-                placeholder="We should hold the 2027 alumni reunion at RGCB in December." /></div>
-            <div><label className="label" htmlFor="details">Background (optional)</label>
-              <textarea id="details" name="details" rows={3} maxLength={3000} className="input" /></div>
-            <div><label className="label" htmlFor="days">Voting open for</label>
-              <select id="days" name="days" defaultValue="7" className="input max-w-40">
-                {[3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} days</option>)}
-              </select></div>
-            <p className="text-xs text-stone-500">Members vote Agree / Don&apos;t agree / Neutral / Something else to say. All members are notified.</p>
-          </ActionForm>
-        </details>
-      )}
 
       {isSuperAdmin && (
         <details className="card border-red-200">

@@ -11,7 +11,7 @@ const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ?
 export async function loadCommunity(supabase: SupabaseClient, profile: Profile | null) {
   const today = todayIST();
   const monthStart = `${today.slice(0, 7)}-01T00:00:00+05:30`;
-  const [spot, coffee, quiz, events, trips, bioart, badges] = await Promise.all([
+  const [spot, coffee, quiz, events, trips, bioart, badges, poll] = await Promise.all([
     supabase.from("spotlights").select("id, title, created_at, profiles(id, full_name, avatar)").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     profile ? supabase.rpc("my_coffee_match") : Promise.resolve({ data: [] }),
     supabase.rpc("list_quizzes", { max: 3 }),
@@ -20,6 +20,7 @@ export async function loadCommunity(supabase: SupabaseClient, profile: Profile |
     supabase.from("trips").select("id, city, starts_on, ends_on").gte("ends_on", today).order("starts_on").limit(20),
     supabase.rpc("top_bioart", { since: monthStart }),
     profile ? supabase.rpc("member_badges", { pid: profile.id }) : Promise.resolve({ data: [] }),
+    supabase.rpc("list_polls", { max: 5 }),
   ]);
   const quizzes = (quiz.data ?? []) as { id: string; question: string; closed: boolean; my_choice: number | null }[];
   const allTrips = (trips.data ?? []) as { id: string; city: string; starts_on: string; ends_on: string }[];
@@ -28,6 +29,8 @@ export async function loadCommunity(supabase: SupabaseClient, profile: Profile |
     spotlight: spot.data as { id: string; title: string; profiles: Person | Person[] | null } | null,
     coffee: ((coffee.data ?? []) as { round: string; profile_id: string; full_name: string; avatar: string | null; current_org: string | null; city: string | null }[])[0] ?? null,
     quiz: quizzes.find((q) => !q.closed) ?? null,
+    poll: ((poll.data ?? []) as { id: string; question: string; closed: boolean; total: number; my_choice: string | null }[])
+      .find((p) => !p.closed) ?? null,
     events: (events.data ?? []) as { id: string; title: string; kind: string; starts_at: string; location: string | null }[],
     visitors: myCity ? allTrips.filter((t) => t.city.trim().toLowerCase() === myCity) : [],
     tripCount: allTrips.length,
@@ -70,6 +73,15 @@ export function CommunityBoxes({ c }: { c: Awaited<ReturnType<typeof loadCommuni
         </Link>
       )}
 
+      {c.poll && (
+        <Link href={`/community/polls#${c.poll.id}`} className="card block border-brand-300 hover:border-brand-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">🗳️ Poll: have your say</p>
+          <p className="mt-1 text-sm font-medium">{c.poll.question}</p>
+          <p className="mt-1 text-xs text-stone-500">
+            {c.poll.my_choice ? "✓ You've voted. See results →" : "Vote now: openly or secretly →"} · {c.poll.total} {c.poll.total === 1 ? "vote" : "votes"}
+          </p>
+        </Link>
+      )}
       {c.quiz && (
         <Link href="/community/quiz" className="card block hover:border-brand-500">
           <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">🧠 This week&apos;s quiz</p>

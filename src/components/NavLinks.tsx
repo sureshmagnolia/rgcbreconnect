@@ -14,11 +14,13 @@ function Badge({ n, className = "" }: { n?: number; className?: string }) {
 /** Desktop: inline links in the top bar. */
 export function TopLinks({ items }: { items: Item[] }) {
   const path = usePathname();
+  // Highlight only the most specific match (so /community/polls lights "Polls", not also "Community").
+  const best = items.filter((i) => isActive(path, i.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <div className="hidden gap-5 text-sm font-medium md:flex">
       {items.map((i) => (
         <Link key={i.href} href={i.href}
-          className={isActive(path, i.href) ? "text-brand-700" : "text-stone-600 hover:text-brand-700"}>
+          className={i.href === best ? "text-brand-700" : "text-stone-600 hover:text-brand-700"}>
           {i.label}<Badge n={i.badge} className="ml-1" />
         </Link>
       ))}
