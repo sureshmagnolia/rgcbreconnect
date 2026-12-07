@@ -22,7 +22,7 @@ android {
         manifestPlaceholders = [twaHost: twaHost]
         resValue "string", "appName", "RGCB ReConnect"
         resValue "string", "launcherName", "ReConnect"
-        resValue "string", "launchUrl", "https://${twaHost}/home"
+        resValue "string", "launchUrl", "https://${twaHost}/home?app=android"
         resValue "string", "providerAuthority", "com.rgcbreconnect.app.fileprovider"
         resValue "string", "assetStatements", """
             [{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"],

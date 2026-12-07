@@ -8,6 +8,16 @@ needed), Google sign-in works exactly as on the web, and links to the site in em
 - Opens: `https://rgcbreconnect.vercel.app/home` (change with the GitHub variable `TWA_HOST`, e.g. for your own domain)
 - The website proves it owns the app at `/.well-known/assetlinks.json`
 
+## Web and app together
+
+Same site, same accounts, same data: anything done in the app shows on the web straight away and the other way round.
+- Signed in on Chrome on the phone? The app is signed in too (it shares Chrome's sign-in).
+- Links to the site (emails, WhatsApp) open in the app when it's installed, in the browser when it isn't.
+- People using the site in a browser see a small, dismissible "ReConnect on your phone" card on Home
+  (iPhone: Add to Home Screen steps; Android/computers: one-tap install). It never shows inside the app.
+  Once the app is on Google Play, set the Vercel variable `NEXT_PUBLIC_ANDROID_APP_URL` to its Play Store link
+  and Android visitors get a "Get the app" button instead.
+
 ## Build it (GitHub does this, nothing to install)
 
 1. **Add two secrets** in GitHub → the repository → Settings → Secrets and variables → Actions → *New repository secret*:

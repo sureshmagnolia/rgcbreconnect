@@ -5,6 +5,7 @@ import { loadFeed } from "@/lib/feed";
 import { PROGRAMS, todayIST } from "@/lib/constants";
 import { Avatar } from "@/components/Avatar";
 import { Greeting } from "@/components/Greeting";
+import { GetTheApp } from "@/components/GetTheApp";
 import { Composer } from "@/components/feed/Composer";
 import { PostCard } from "@/components/feed/PostCard";
 import type { Opportunity, PendingApplication, Profile } from "@/lib/types";
@@ -106,6 +107,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
             </p>
           </div>
         </header>
+
+        <GetTheApp />
 
         {!profile && isAdmin && (
           <Link href="/join" className="card flex items-center gap-3 border-brand-100 bg-brand-50 hover:bg-brand-100">

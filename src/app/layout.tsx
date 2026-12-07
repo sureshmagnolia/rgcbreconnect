@@ -3,7 +3,7 @@ import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { ConfirmProvider } from "@/components/confirm/ConfirmProvider";
 import { StaleVersionGuard } from "@/components/StaleVersionGuard";
-import { ServiceWorker } from "@/components/ServiceWorker";
+import { AppShell } from "@/components/AppShell";
 import { DISCLAIMER } from "@/lib/constants";
 
 // Link previews (WhatsApp, LinkedIn, Slack…) need absolute image URLs, so give Next.js the site's address.
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="flex min-h-screen flex-col">
         <StaleVersionGuard />
-        <ServiceWorker />
+        <AppShell />
         <ConfirmProvider>
         <Nav />
         <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-4 sm:py-8">{children}</main>

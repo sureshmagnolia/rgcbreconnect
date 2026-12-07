@@ -43,6 +43,8 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", path);
+    // Keep the Android app's marker so the login page knows it's inside the app.
+    if (request.nextUrl.searchParams.get("app") === "android") url.searchParams.set("app", "android");
     response = NextResponse.redirect(url);
   }
   response.headers.set("content-security-policy", csp);
