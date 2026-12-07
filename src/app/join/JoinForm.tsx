@@ -12,6 +12,7 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
   const [name, setName] = useState(previous?.full_name ?? defaultName);
   const [program, setProgram] = useState<string>(previous?.program ?? "");
   const isFaculty = program === "faculty";
+  const [alsoGuide, setAlsoGuide] = useState(false);
   const [sameWa, setSameWa] = useState(!previous?.whatsapp || previous.whatsapp === previous.phone);
 
   return (
@@ -67,6 +68,16 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
             <p className="mt-1 text-xs text-stone-500">
               All current and former RGCB scientists are listed. ✓ means they&apos;re on ReConnect and can approve you directly.
             </p>
+            <label className="mt-3 flex items-start gap-2 text-sm">
+              <input type="checkbox" checked={alsoGuide} onChange={(e) => setAlsoGuide(e.target.checked)} className="mt-1" />
+              <span>I later became a scientist / guide at RGCB myself <span className="text-stone-500">(you stay in your PI&apos;s lab family and also head your own lab)</span></span>
+            </label>
+            {alsoGuide && (
+              <div className="mt-2 rounded-md bg-stone-50 p-3">
+                <PiPicker key="guide" prefix="guide_" scientists={scientists} label="Your own name in the scientist list (or type it)" />
+                <p className="mt-1 text-xs text-stone-500">A moderator confirms this after you join, because guides can approve their own students.</p>
+              </div>
+            )}
           </div>
         )}
         <div>

@@ -21,16 +21,20 @@ export const getViewer = cache(async () => {
     : null;
   if (!user) return { supabase, user: null, profile: null, isAdmin: false, isSuperAdmin: false, isVerified: false, isFaculty: false, pending: null };
 
-  const [{ data: profile }, { data: admin }, { data: pending }] = await Promise.all([
+  const [{ data: profile }, { data: admin }, { data: pending }, { data: guide }] = await Promise.all([
     supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle<Profile>(),
     supabase.from("admins").select("user_id, role").eq("user_id", user.id).maybeSingle(),
     supabase.from("join_requests").select("*").eq("user_id", user.id)
       .order("created_at", { ascending: false }).limit(1).maybeSingle<JoinRequest>(),
+    // A guide/PI: faculty, or any verified member linked to an entry in the scientist list
+    // (e.g. a former PhD student who is now an RGCB scientist). Decided in the database.
+    supabase.rpc("is_faculty"),
   ]);
   const isAdmin = !!admin;
   const isSuperAdmin = admin?.role === "super_admin";
   const isVerified = isAdmin || profile?.status === "verified";
-  const isFaculty = profile?.status === "verified" && profile.program === "faculty";
+  /** Can guide students (approve their own students). Not the same as program === "faculty". */
+  const isFaculty = profile?.status === "verified" && (profile.program === "faculty" || guide === true);
   return { supabase, user, profile, isAdmin, isSuperAdmin, isVerified, isFaculty, pending };
 });
 

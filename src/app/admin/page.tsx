@@ -7,6 +7,7 @@ import {
   adminDeleteScientist, adminImportScientists, adminSaveScientist, adminReinstate, adminSetProgram, adminSuspend, superSetAdminRole,
 } from "@/app/admin-actions";
 import { adminResolveReport } from "@/app/community-actions";
+import { reviewGuideClaim } from "@/app/actions";
 import { SetupCheck } from "./SetupCheck";
 import { deleteComment, deletePost } from "@/app/social-actions";
 import type { FacultyEntry } from "@/lib/types";
@@ -20,7 +21,7 @@ const ROW = "id, user_id, full_name, avatar, program, batch_year, pi_name, statu
 
 const ACTION_LABEL: Record<string, string> = {
   application_approved: "✅ approved application", application_auto_approved: "🤝 auto-approved (endorsements/supervisor)",
-  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_removed: "🚫 removed permanently", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data",
+  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_removed: "🚫 removed permanently", guide_approved: "🧑‍🔬 confirmed as guide", guide_declined: "declined guide request", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data",
   member_role_set: "🎓 changed role of", admin_role_set: "🛡️ changed admin role of", admin_removed: "🛡️ removed admin",
   posts_removed: "🗑️ removed a post by", comments_removed: "🗑️ removed a comment by",
   scientist_inserted: "🔬 added scientist", scientist_updated: "🔬 edited scientist", scientist_deleted: "🔬 removed scientist",
@@ -31,7 +32,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const tab = ["members", "reports", "scientists", "admins", "audit", "setup"].includes(sp.tab ?? "") ? sp.tab! : "members";
   const { supabase, user, isSuperAdmin } = await requireAdmin();
-  const { data: adminRows } = await supabase.from("admins").select("user_id, role, created_at");
+  const [{ data: adminRows }, { count: guideAsks }] = await Promise.all([
+    supabase.from("admins").select("user_id, role, created_at"),
+    supabase.from("guide_claims").select("profile_id", { count: "exact", head: true }).eq("status", "pending"),
+  ]);
   const adminRole = new Map((adminRows ?? []).map((a) => [a.user_id, a.role as string]));
 
   return (
@@ -45,7 +49,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
         <nav className="-mx-1 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-stone-100 p-1 text-sm whitespace-nowrap">
-          {[["members", "Members"], ["reports", "Reports"], ["scientists", "Scientists"], ["admins", "Admins"], ["audit", "Audit log"], ["setup", "Setup check"]].map(([k, l]) => (
+          {[["members", "Members"], ["reports", "Reports"], ["scientists", guideAsks ? `Scientists (${guideAsks})` : "Scientists"], ["admins", "Admins"], ["audit", "Audit log"], ["setup", "Setup check"]].map(([k, l]) => (
             <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
           ))}
           <Link href="/applications" className="rounded-md px-3 py-1.5 text-stone-600">Applications →</Link>
@@ -56,7 +60,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       {tab === "members" && <Members sp={sp} adminRole={adminRole} isSuperAdmin={isSuperAdmin} />}
       {tab === "reports" && <Reports />}
-      {tab === "scientists" && <Scientists sp={sp} />}
+      {tab === "scientists" && <><GuideClaims /><Scientists sp={sp} /></>}
       {tab === "admins" && <Admins sp={sp} adminRows={adminRows ?? []} isSuperAdmin={isSuperAdmin} me={user.id} />}
       {tab === "audit" && <Audit />}
       {tab === "setup" && <SetupCheck supabase={supabase} />}
@@ -279,6 +283,51 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  /** Members who studied here and became RGCB scientists, asking to head their own lab. */
+  async function GuideClaims() {
+    const { data, error } = await supabase.from("guide_claims")
+      .select("profile_id, scientist_id, new_name, note, created_at, profiles(id, full_name, program, batch_year, pi_name), scientists(full_name)")
+      .eq("status", "pending").order("created_at");
+    if (error || !data?.length) return null;
+    type C = { profile_id: string; new_name: string | null; note: string | null; created_at: string;
+      profiles: { id: string; full_name: string; program: string; batch_year: number | null; pi_name: string | null } | null;
+      scientists: { full_name: string } | null };
+    return (
+      <section className="card mb-5 space-y-3 border-amber-300">
+        <h2 className="font-semibold">🧑‍🔬 Asking to be confirmed as a guide ({data.length})</h2>
+        <p className="text-xs text-stone-500">
+          Former students who became RGCB scientists. Confirming links them to their own lab so they can approve their
+          own students. They stay in their own PI&apos;s lab family. Check that they really are (or were) an RGCB scientist.
+        </p>
+        <ul className="divide-y divide-stone-100">
+          {(data as unknown as C[]).map((c) => (
+            <li key={c.profile_id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+              <span>
+                {c.profiles ? <Link href={`/members/${c.profiles.id}`} className="font-medium hover:text-brand-700">{c.profiles.full_name}</Link> : "A member"}
+                <span className="text-stone-500">
+                  {" "}· {c.profiles ? PROGRAMS[c.profiles.program as keyof typeof PROGRAMS] : ""}
+                  {c.profiles?.batch_year ? ` ${c.profiles.batch_year}` : ""}{c.profiles?.pi_name ? ` with ${c.profiles.pi_name}` : ""}
+                </span>
+                <span className="block">wants to head: <b>{c.scientists?.full_name ?? c.new_name}</b>{c.new_name && <span className="chip ml-1">new to the list</span>}</span>
+                {c.note && <span className="block text-xs text-stone-500">“{c.note}”</span>}
+              </span>
+              <span className="flex gap-2">
+                <form action={reviewGuideClaim}>
+                  <input type="hidden" name="pid" value={c.profile_id} /><input type="hidden" name="decision" value="approve" />
+                  <button className="btn py-1 text-xs">Confirm</button>
+                </form>
+                <form action={reviewGuideClaim}>
+                  <input type="hidden" name="pid" value={c.profile_id} /><input type="hidden" name="decision" value="decline" />
+                  <button className="btn-ghost py-1 text-xs text-red-700">Decline</button>
+                </form>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
   async function Scientists({ sp }: { sp: SP }) {
     let q = supabase.from("scientists").select("id, full_name, designation, division, is_current, profile_id")
       .order("is_current", { ascending: false }).order("full_name").limit(500);
@@ -338,7 +387,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </li>
           ))}
         </ul>
-        <p className="text-xs text-stone-500">{rows.length} shown. Only verified faculty members can be linked to a scientist.</p>
+        <p className="text-xs text-stone-500">{rows.length} shown. A linked account can approve its own students. Former students who became scientists ask from their profile and appear above for confirmation.</p>
         <details className="card">
           <summary className="cursor-pointer font-semibold">Bulk add or update</summary>
           <form action={adminImportScientists} className="mt-3 space-y-2">

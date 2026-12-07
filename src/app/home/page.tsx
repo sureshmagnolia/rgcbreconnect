@@ -35,12 +35,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
 
   // People who matter to *me*: lab family, batchmates, people nearby.
   const exclude = profile?.id ?? "00000000-0000-0000-0000-000000000000";
-  const [{ data: lab }, { data: batch }, { data: near }] = await Promise.all([
-    profile?.scientist_id
-      ? supabase.from("profiles").select(MINI).eq("status", "verified").neq("id", exclude).eq("scientist_id", profile.scientist_id).limit(12)
-      : profile?.pi_name || profile?.program === "faculty"
+  // A guide's own lab (any member linked to a scientist entry, e.g. a former student who is now a scientist).
+  const { data: myLab } = profile
+    ? await supabase.from("scientists").select("id, full_name").eq("profile_id", profile.id).maybeSingle()
+    : { data: null };
+  const studentOf = profile?.scientist_id && profile.scientist_id !== myLab?.id ? profile.scientist_id : null;
+  const [{ data: lab }, { data: batch }, { data: near }, { data: students }] = await Promise.all([
+    studentOf
+      ? supabase.from("profiles").select(MINI).eq("status", "verified").neq("id", exclude).eq("scientist_id", studentOf).limit(12)
+      : !myLab && (profile?.pi_name || profile?.program === "faculty")
         ? supabase.from("profiles").select(MINI).eq("status", "verified").neq("id", exclude)
-            .ilike("pi_name", profile.program === "faculty" ? profile.full_name : profile.pi_name!).limit(12)
+            .ilike("pi_name", profile!.program === "faculty" ? profile!.full_name : profile!.pi_name!).limit(12)
         : Promise.resolve({ data: [] }),
     profile?.batch_year
       ? supabase.from("profiles").select(MINI, { count: "exact" }).eq("status", "verified").eq("batch_year", profile.batch_year).neq("id", exclude).limit(12)
@@ -48,6 +53,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     profile?.city || profile?.country
       ? supabase.from("profiles").select(MINI).eq("status", "verified").neq("id", exclude)
           .ilike(profile.city ? "city" : "country", (profile.city ?? profile.country)!).limit(8)
+      : Promise.resolve({ data: [] }),
+    myLab
+      ? supabase.from("profiles").select(MINI).eq("status", "verified").neq("id", exclude).eq("scientist_id", myLab.id).limit(12)
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -170,9 +178,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
 
       <aside className="space-y-5">
         <CommunityBoxes c={community} />
-        <PeopleBox title={profile?.program === "faculty" ? "🌳 Your students" : "🌳 Your lab family"} people={(lab ?? []) as Mini[]}
-          href={profile?.scientist_id ? `/labs/${profile.scientist_id}` : undefined}
-          empty={profile?.pi_name ? "No labmates have joined yet. Invite them!" : "Add your PI to your profile to see your lab family."} />
+        {myLab && (
+          <PeopleBox title="🧑‍🔬 Your students" people={(students ?? []) as Mini[]} href={`/labs/${myLab.id}`}
+            empty="None of your students have joined yet. Invite them: you can approve them yourself." />
+        )}
+        {(!myLab || studentOf) && (
+          <PeopleBox title={!myLab && profile?.program === "faculty" ? "🌳 Your students" : "🌳 Your lab family"} people={(lab ?? []) as Mini[]}
+            href={studentOf ? `/labs/${studentOf}` : undefined}
+            empty={profile?.pi_name ? "No labmates have joined yet. Invite them!" : "Add your PI to your profile to see your lab family."} />
+        )}
         <PeopleBox title={`🎓 Batch of ${profile?.batch_year ?? "…"}`} people={(batch ?? []) as Mini[]}
           empty="You're the first from your batch. Invite your batchmates!" />
         {(near ?? []).length > 0 && <PeopleBox title={`📍 Near you in ${profile?.city ?? profile?.country}`} people={(near ?? []) as Mini[]} />}

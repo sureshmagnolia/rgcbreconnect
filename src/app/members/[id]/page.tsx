@@ -21,7 +21,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     supabase.rpc("upcoming_birthdays", { today: todayIST(), days: 0 }),
   ]);
   const birthdayToday = ((bdays ?? []) as { profile_id: string }[]).some((b) => b.profile_id === id);
-  const [{ data: email }, { data: phones }, { data: badges }, { data: labmates }] = await Promise.all([
+  const [{ data: email }, { data: phones }, { data: badges }, { data: labmates }, { data: headsLab }] = await Promise.all([
     supabase.rpc("visible_email", { pid: p.id }),
     supabase.rpc("visible_phones", { pid: p.id }),
     supabase.rpc("member_badges", { pid: p.id }),
@@ -31,6 +31,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           : supabase.from("profiles").select("id, full_name, program, batch_year, status").eq("pi_name", p.pi_name!))
           .eq("status", "verified").neq("id", p.id).order("batch_year").limit(24)
       : Promise.resolve({ data: [] }),
+    supabase.from("scientists").select("id, full_name").eq("profile_id", p.id).maybeSingle(),
   ]);
   const phone = ((phones ?? []) as { phone: string | null; whatsapp: string | null }[])[0];
   const lab = (labmates ?? []) as Pick<Profile, "id" | "full_name" | "program" | "batch_year" | "status">[];
@@ -72,8 +73,12 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-        {p.pi_name && (
-          <p><span className="text-sm text-stone-500">PI / Lab at RGCB:</span>{" "}
+        {headsLab && (
+          <p><span className="text-sm text-stone-500">Guide / PI at RGCB:</span>{" "}
+            <Link href={`/labs/${headsLab.id}`} className="text-brand-700 hover:underline">heads the {headsLab.full_name} lab →</Link></p>
+        )}
+        {p.pi_name && p.scientist_id !== headsLab?.id && (
+          <p><span className="text-sm text-stone-500">{headsLab ? "Trained at RGCB with:" : "PI / Lab at RGCB:"}</span>{" "}
             {p.scientist_id ? <Link href={`/labs/${p.scientist_id}`} className="text-brand-700 hover:underline">{p.pi_name} lab family →</Link> : p.pi_name}</p>
         )}
         {p.thesis_title && <p><span className="text-sm text-stone-500">Thesis:</span> <i>{p.thesis_title}</i></p>}

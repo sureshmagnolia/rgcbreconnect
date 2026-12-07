@@ -3,6 +3,7 @@ import { requireVerified } from "@/lib/auth";
 import { loadScientists } from "@/lib/scientists";
 import { ProfileForm } from "./ProfileForm";
 import { DeleteAccount } from "./DeleteAccount";
+import { GuideSection } from "./GuideSection";
 
 export const metadata = { title: "My profile" };
 
@@ -44,6 +45,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <ProfileForm p={profile} scientists={scientists}
         contact={{ phone: contact?.phone ?? null, whatsapp: contact?.whatsapp ?? null, showPhone: contact?.show_phone ?? false, coffee: contact?.coffee_opt_in ?? false }} email={contact?.email ?? null} showEmail={contact?.show_email ?? false}
         birthday={{ day: contact?.birth_day ?? null, month: contact?.birth_month ?? null, visible: contact?.birthday_visible ?? true }} />
+      <GuideSection supabase={supabase} profile={profile} scientists={scientists} />
       <div className="mt-10"><DeleteAccount /></div>
     </div>
   );

@@ -65,6 +65,11 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
   // supervisor if they're a verified faculty member; a typed name is kept as plain text.
   const sid = str(f, "scientist_id", 40);
   const scientist_id = sid && UUID.test(sid) ? sid : null;
+  // Optional: "I later became a scientist / guide here" (verified by a moderator after approval).
+  const gsid = program === "faculty" ? null : str(f, "guide_scientist_id", 40);
+  const also_guide_scientist_id = gsid && UUID.test(gsid) && gsid !== scientist_id ? gsid : null;
+  const gname = program === "faculty" || also_guide_scientist_id ? null : str(f, "guide_pi_name", 120);
+  const also_guide_name = gname && gname.length >= 3 ? gname : null;
 
   // Admins can create their own alumni profile: replace any earlier pending application, then approve it.
   if (isAdmin && pending?.status === "pending") {
@@ -79,6 +84,7 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
     end_year: year(f, "end_year"),
     pi_name: str(f, "pi_name", 120),
     scientist_id,
+    ...(also_guide_scientist_id || also_guide_name ? { also_guide_scientist_id, also_guide_name } : {}),
     phone,
     whatsapp,
     division: str(f, "division", 120),
@@ -325,4 +331,34 @@ export async function deleteMyAccount(_: FormState, f: FormData): Promise<FormSt
   if (error) { console.error("[delete_user]", error.message); return { error: "Could not delete your login. Please contact a moderator." }; }
   await supabase.auth.signOut();
   redirect("/?deleted=1");
+}
+
+// ─── Also a guide / PI ───
+// A former student who is now an RGCB scientist asks to be linked to their own entry in the scientist list.
+// Guides can approve their own students, so a moderator always verifies the link.
+export async function claimGuide(_: FormState, f: FormData): Promise<FormState> {
+  const { supabase } = await requireVerified();
+  const sid = str(f, "guide_scientist_id", 40);
+  const name = str(f, "guide_pi_name", 120);
+  const { error } = await supabase.rpc("claim_guide", {
+    sid: sid && UUID.test(sid) ? sid : null, name: sid && UUID.test(sid) ? null : name, note: str(f, "guide_note", 500),
+  });
+  if (error) return { error: error.code === "P0001" ? error.message : friendly(error, "guide") };
+  revalidatePath("/profile");
+  return { ok: "Sent to the moderators. Once they confirm, you can approve your own students." };
+}
+
+export async function withdrawGuideClaim() {
+  const { supabase } = await requireVerified();
+  await supabase.rpc("withdraw_guide_claim");
+  revalidatePath("/profile");
+}
+
+export async function reviewGuideClaim(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const pid = String(f.get("pid")), decision = String(f.get("decision"));
+  if (!UUID.test(pid) || (decision !== "approve" && decision !== "decline")) throw new Error("Bad request");
+  const { error } = await supabase.rpc("review_guide_claim", { pid, approve: decision === "approve", note: str(f, "note", 300) });
+  if (error) { friendly(error, "guide review"); throw new Error("Could not record the decision. Reload the page."); }
+  revalidatePath("/admin");
 }

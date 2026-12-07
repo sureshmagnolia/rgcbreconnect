@@ -11,9 +11,11 @@ const norm = (s: string) =>
  * and `pi_name` (the picked name, or whatever was typed if the person isn't listed).
  * mode "self": a faculty applicant picking their own entry (no free-text fallback needed).
  */
-export function PiPicker({ scientists, label, defaultId, defaultName, mode = "pi", required }: {
+export function PiPicker({ scientists, label, defaultId, defaultName, mode = "pi", required, prefix = "" }: {
   scientists: Scientist[]; label: string; defaultId?: string | null; defaultName?: string | null;
   mode?: "pi" | "self"; required?: boolean;
+  /** Prefix for the submitted field names, so one form can hold two pickers (e.g. "guide_"). */
+  prefix?: string;
 }) {
   const start = scientists.find((s) => s.id === defaultId)
     ?? (defaultName ? scientists.find((s) => norm(s.full_name) === norm(defaultName)) : undefined);
@@ -58,8 +60,8 @@ export function PiPicker({ scientists, label, defaultId, defaultName, mode = "pi
   return (
     <div className="relative">
       <label className="label" htmlFor={inputId}>{label}</label>
-      <input type="hidden" name="scientist_id" value={picked?.id ?? ""} />
-      <input type="hidden" name="pi_name" value={picked ? picked.full_name : mode === "pi" ? text.trim() : ""} />
+      <input type="hidden" name={`${prefix}scientist_id`} value={picked?.id ?? ""} />
+      <input type="hidden" name={`${prefix}pi_name`} value={picked ? picked.full_name : mode === "pi" ? text.trim() : ""} />
       <div className="relative">
         <input id={inputId} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
           autoComplete="off" className="input pr-16" value={text} required={required && mode === "self"}
