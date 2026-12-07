@@ -100,18 +100,17 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
           Include the country code. Only moderators see these numbers; after you join you choose whether members can see them.
         </p>
         <div className="sm:col-span-2">
-          <label className="label" htmlFor="vouchers">Who at RGCB can vouch for you?</label>
+          <label className="label" htmlFor="vouchers">Labmates or batchmates <span className="font-normal text-stone-400">(optional)</span></label>
           <input id="vouchers" name="vouchers" maxLength={500} className="input" defaultValue={previous?.vouchers ?? ""}
-            placeholder="Labmates, batchmates or your PI, e.g. Anjali R. (PhD 2014), Rahul M. (MSc 2016)" />
-          <p className="mt-1 text-xs text-stone-500">Members who recognise these names are more likely to endorse you quickly.</p>
+            placeholder="e.g. Anjali R. (PhD 2014), Rahul M. (MSc 2016)" />
         </div>
         <div className="sm:col-span-2">
-          <label className="label" htmlFor="evidence">Anything else that helps people recognise you</label>
+          <label className="label" htmlFor="evidence">Comments <span className="font-normal text-stone-400">(optional)</span></label>
           <textarea id="evidence" name="evidence" rows={3} maxLength={1000} className="input" defaultValue={previous?.evidence ?? ""}
-            placeholder="Thesis or project title, a paper with an RGCB affiliation, your hostel or batch nickname…" />
+            placeholder="Anything you'd like to add, such as your thesis or project title" />
         </div>
         <div className="sm:col-span-2">
-          <span className="label">Profile photo <span className="font-normal text-stone-400">(recommended: helps people recognise you)</span></span>
+          <span className="label">Profile photo <span className="font-normal text-stone-400">(optional)</span></span>
           <AvatarInput name="photo" personName={name} initial={previous?.photo} />
         </div>
       </div>

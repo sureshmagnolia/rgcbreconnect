@@ -15,11 +15,11 @@ export default async function Community() {
   ]);
   const openQuiz = ((quizzes ?? []) as { closed: boolean }[]).some((q) => !q.closed);
   const tiles = [
+    { href: "/community/polls", icon: "🗳️", title: "Polls", text: polls ? `${polls} open now. Vote openly or secretly.` : "Have your say: agree, disagree, neutral or something else. Vote openly or secretly." },
     { href: "/labs", icon: "🌳", title: "Lab families", text: "Every RGCB scientist and the students who trained with them. Find your academic siblings." },
     { href: "/community/batches", icon: "🏆", title: "Batches & batch race", text: "One page per batch, and which batch has brought the most people back." },
     { href: "/community/events", icon: "📅", title: "Events", text: events ? `${events} coming up: Science Chai, AMAs, reunions and meetups.` : "Science Chai talks, AMAs, reunions and meetups. Host one!" },
     { href: "/community/quiz", icon: "🧠", title: "Weekly quiz", text: openQuiz ? "A quiz is open now. Answer in 10 seconds!" : "Science and RGCB trivia, and “guess the image”." },
-    { href: "/community/polls", icon: "🗳️", title: "Polls", text: polls ? `${polls} open now. Vote openly or secretly.` : "Have your say: agree, disagree, neutral or something else. Vote openly or secretly." },
     { href: "/community/town", icon: "✈️", title: "I’m in town", text: trips ? `${trips} upcoming trips. Visiting a city? Alumni there get a heads-up.` : "Visiting a city? Alumni who live there get a heads-up." },
     { href: "/profile#coffee", icon: "☕", title: "Coffee roulette", text: `${(coffee as number) || 0} members are paired for a 20-minute chat each month. Opt in on your profile.` },
     { href: "/community/spotlight", icon: "🌟", title: "Alumnus of the month", text: "Stories from RGCB alumni around the world." },

@@ -69,8 +69,8 @@ export default async function ApplicationsPage() {
                       {a.pi_name ? ` · ${a.pi_name} lab` : ""}{a.supervisor_id ? " ✓" : ""}
                       {a.division ? ` · ${a.division}` : ""}
                     </p>
-                    {a.vouchers && <p><span className="text-stone-500">Can vouch:</span> {a.vouchers}</p>}
-                    {a.evidence && <p className="whitespace-pre-line text-stone-700">{a.evidence}</p>}
+                    {a.vouchers && <p><span className="text-stone-500">Labmates / batchmates:</span> {a.vouchers}</p>}
+                    {a.evidence && <p className="whitespace-pre-line text-stone-700"><span className="text-stone-500">Comments:</span> {a.evidence}</p>}
                     {isAdmin && a.email && <p className="text-stone-500">Google account: {a.email}</p>}
                     <p className="text-xs text-stone-400">Applied {new Date(a.created_at).toLocaleDateString("en-IN")}</p>
                   </div>

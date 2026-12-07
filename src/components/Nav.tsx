@@ -26,6 +26,7 @@ export async function Nav() {
     { href: "/home", label: "Home", icon: "🏠" },
     { href: "/directory", label: "People", icon: "👥" },
     { href: "/community", label: "Community", icon: "🎪" },
+    { href: "/community/polls", label: "Polls", icon: "🗳️" },
     { href: "/applications", label: "Approve", icon: "🤝", badge: apps },
     { href: "/profile", label: "Me", icon: "🙂" },
   ];

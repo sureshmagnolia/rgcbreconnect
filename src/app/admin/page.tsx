@@ -52,6 +52,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {[["members", "Members"], ["reports", "Reports"], ["scientists", guideAsks ? `Scientists (${guideAsks})` : "Scientists"], ["admins", "Admins"], ["audit", "Audit log"], ["setup", "Setup check"]].map(([k, l]) => (
             <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
           ))}
+          <Link href="/community/polls" className="rounded-md px-3 py-1.5 text-stone-600">🗳️ Polls →</Link>
           <Link href="/applications" className="rounded-md px-3 py-1.5 text-stone-600">Applications →</Link>
         </nav>
       </div>
