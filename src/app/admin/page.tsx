@@ -22,7 +22,7 @@ const ROW = "id, user_id, full_name, avatar, program, batch_year, pi_name, statu
 
 const ACTION_LABEL: Record<string, string> = {
   application_approved: "✅ approved application", application_auto_approved: "🤝 auto-approved (endorsements/supervisor)",
-  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_removed: "🚫 removed permanently", guide_approved: "🧑‍🔬 confirmed as guide", guide_declined: "declined guide request", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data",
+  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_removed: "🚫 removed permanently", guide_approved: "🧑‍🔬 confirmed as guide", guide_declined: "declined guide request", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data", contacts_exported: "📇 downloaded the contact list:",
   member_role_set: "🎓 changed role of", admin_role_set: "🛡️ changed admin role of", admin_removed: "🛡️ removed admin",
   posts_removed: "🗑️ removed a post by", comments_removed: "🗑️ removed a comment by",
   scientist_inserted: "🔬 added scientist", scientist_updated: "🔬 edited scientist", scientist_deleted: "🔬 removed scientist",
@@ -85,6 +85,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
     return (
       <section className="space-y-4">
+        {isSuperAdmin && (
+          <details className="card text-sm">
+            <summary className="cursor-pointer font-semibold">📇 Download the member contact list</summary>
+            <p className="mt-2 text-stone-600">
+              Names, Google emails, mobile and WhatsApp numbers (where given), batch, lab and current position of every
+              active member. Suspended members are left out. Each download is recorded in the Audit log. Use it only for
+              alumni-network communication, and keep the file private: some members chose not to show their email to others.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {([["csv", "📊 Spreadsheet (CSV)", "Opens in Excel or Google Sheets."],
+                 ["google", "👥 Google Contacts file", "In Google Contacts choose Import and pick this file. Everyone lands under the label “RGCB ReConnect”, ready for a Gmail group or a WhatsApp broadcast."]] as const)
+                .map(([fmt, label, how]) => (
+                  <form key={fmt} action="/api/admin/contacts" method="get">
+                    <input type="hidden" name="format" value={fmt} />
+                    <ConfirmButton className="btn-ghost" icon="📇" tone="warning" title="Download the member contact list?"
+                      message={<>This file holds members&apos; private emails and phone numbers. The download is recorded in the Audit log. {how}</>}
+                      confirmLabel="Download">{label}</ConfirmButton>
+                  </form>
+                ))}
+            </div>
+          </details>
+        )}
         <form className="flex flex-wrap gap-2">
           <input type="hidden" name="tab" value="members" />
           <input name="q" defaultValue={sp.q} className="input max-w-xs" placeholder="Search by name…" />

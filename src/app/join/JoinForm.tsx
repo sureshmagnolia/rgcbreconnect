@@ -20,7 +20,8 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
       <div className="rounded-md bg-stone-50 p-3 text-sm">
         Applying as <b>{email}</b>
         <span className="block text-xs text-stone-500">
-          This Google address is how you&apos;ll sign in. Moderators can see it; other members cannot.
+          This Google address is how you&apos;ll sign in. Moderators can see it and may use it for alumni-network
+          announcements; other members cannot see it unless you choose to show it.
         </span>
       </div>
 
@@ -97,7 +98,8 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
           </label>
         </div>
         <p className="-mt-2 text-xs text-stone-500 sm:col-span-2">
-          Include the country code. Only moderators see these numbers; after you join you choose whether members can see them.
+          Include the country code. Only moderators see these numbers (they may use them for alumni-network announcements, e.g. a
+          WhatsApp group); after you join you choose whether members can see them.
         </p>
         <div className="sm:col-span-2">
           <label className="label" htmlFor="vouchers">Labmates or batchmates <span className="font-normal text-stone-400">(optional)</span></label>
