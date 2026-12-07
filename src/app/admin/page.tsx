@@ -94,12 +94,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {m.status === "suspended" && <span className="chip ml-2 bg-red-100 text-red-700">Suspended</span>}
                   <p className="text-xs text-stone-500">{m.batch_year ? `Batch ${m.batch_year}` : ""}{m.pi_name ? ` · ${m.pi_name} lab` : ""}</p>
                 </div>
-                <form action={adminSetProgram} className="flex flex-wrap gap-1">
+                <form action={adminSetProgram} className="flex flex-wrap items-center gap-1" title="Their position at RGCB (shown on their profile). Not admin rights.">
                   <input type="hidden" name="pid" value={m.id} />
-                  <select name="program" defaultValue={m.program} className="input py-1 text-xs" disabled={roleLocked}>
+                  <label className="text-xs text-stone-500" htmlFor={`prog-${m.id}`}>At RGCB:</label>
+                  <select id={`prog-${m.id}`} name="program" defaultValue={m.program} className="input w-auto max-w-48 py-1 text-xs" disabled={roleLocked}>
                     {Object.entries(PROGRAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
-                  <button className="btn-ghost py-1 text-xs" disabled={roleLocked}>Set role</button>
+                  <button className="btn-ghost py-1 text-xs" disabled={roleLocked}>Save</button>
                 </form>
                 {locked ? (
                   <span className="text-xs text-stone-400" title="Remove admin rights first">Admin, so can&apos;t suspend</span>
@@ -119,7 +120,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             );
           })}
         </ul>
-        <p className="text-xs text-stone-500">Suspended members lose access immediately. Their posts stay up until you remove them.</p>
+        <p className="text-xs text-stone-500">
+          &ldquo;At RGCB&rdquo; corrects a member&apos;s position (PhD, Postdoc, Faculty…) if they chose the wrong one when joining.
+          Admin and super admin rights are managed separately on the <Link href="/admin?tab=admins" className="underline">Admins tab</Link>.
+          Suspended members lose access immediately. Their posts stay up until you remove them.
+        </p>
       </section>
     );
   }
