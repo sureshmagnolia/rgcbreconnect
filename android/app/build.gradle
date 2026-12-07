@@ -1,0 +1,60 @@
+plugins {
+    id "com.android.application"
+}
+
+// The app is a Trusted Web Activity: it opens the live website full-screen in Chrome (no address bar),
+// so every website update reaches the app instantly and Google sign-in works as on the web.
+def twaHost = project.property("twaHost")
+def env = System.getenv()
+
+android {
+    namespace "com.rgcbreconnect.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.rgcbreconnect.app"
+        minSdk 21
+        targetSdk 35
+        // Every GitHub build gets a higher number, so Play Store accepts each upload.
+        versionCode((env.GITHUB_RUN_NUMBER ?: "1").toInteger())
+        versionName "1.0.${env.GITHUB_RUN_NUMBER ?: "0"}"
+
+        manifestPlaceholders = [twaHost: twaHost]
+        resValue "string", "appName", "RGCB ReConnect"
+        resValue "string", "launcherName", "ReConnect"
+        resValue "string", "launchUrl", "https://${twaHost}/home"
+        resValue "string", "providerAuthority", "com.rgcbreconnect.app.fileprovider"
+        resValue "string", "assetStatements", """
+            [{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"],
+               \\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://${twaHost}\\"}}]
+        """
+    }
+
+    signingConfigs {
+        // The upload key comes from GitHub secrets (never from the repository).
+        if (env.ANDROID_KEYSTORE_FILE) {
+            release {
+                storeFile file(env.ANDROID_KEYSTORE_FILE)
+                storePassword env.ANDROID_KEYSTORE_PASSWORD
+                keyAlias env.ANDROID_KEY_ALIAS
+                keyPassword env.ANDROID_KEYSTORE_PASSWORD
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (env.ANDROID_KEYSTORE_FILE) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

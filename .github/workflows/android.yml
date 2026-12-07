@@ -1,0 +1,66 @@
+name: Android app
+
+# Builds the Android app (a Trusted Web Activity that opens the website).
+# With the signing secrets set it makes a signed release: an .aab for the Play Store and an .apk to install directly.
+# Without them it makes an unsigned-for-store test .apk, so a change to the Android files is always checked.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: reconnect
+      TWA_HOST: ${{ vars.TWA_HOST || 'rgcbreconnect.vercel.app' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+
+      - name: Signing key
+        id: key
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            fp=$(keytool -list -v -keystore "$RUNNER_TEMP/upload.keystore" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')
+            echo "Signing key SHA-256: \`$fp\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No signing secrets set: built a test APK only (Android will show it as from an unknown developer, with an address bar)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build signed release (AAB + APK)
+        if: steps.key.outputs.signed == 'true'
+        run: gradle -p android --no-daemon -PtwaHost="$TWA_HOST" assembleRelease bundleRelease
+
+      - name: Build test APK
+        if: steps.key.outputs.signed != 'true'
+        run: gradle -p android --no-daemon -PtwaHost="$TWA_HOST" assembleDebug
+
+      - name: Collect files
+        run: |
+          mkdir -p out
+          find android/app/build/outputs -name '*.apk' -exec cp {} out/ \;
+          find android/app/build/outputs -name '*.aab' -exec cp {} out/ \;
+          for f in out/*; do mv "$f" "out/rgcb-reconnect-${GITHUB_RUN_NUMBER}-$(basename "$f")"; done
+          ls -la out >> "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/upload.keystore"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rgcb-reconnect-android-${{ github.run_number }}
+          path: out/
+          retention-days: 30
