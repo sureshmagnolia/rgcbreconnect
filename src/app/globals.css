@@ -19,5 +19,23 @@ body { @apply bg-stone-50 text-stone-900 antialiased; }
   .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100; }
   .card { @apply rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5; }
   .chip { @apply inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700; }
+  /* Read-only look for forms behind an Edit lock (see components/confirm/EditLock.tsx):
+     values read like a profile card, not like boxes waiting for input. */
+  .locked .input {
+    @apply cursor-default border-transparent bg-transparent px-0 shadow-none ring-0;
+    color: var(--color-stone-900); -webkit-text-fill-color: var(--color-stone-900); opacity: 1;
+  }
+  .locked .input::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+  .locked select.input { appearance: none; background-image: none; }
+  .locked textarea.input { resize: none; field-sizing: content; min-height: 0; }
+  /* An empty field shows a dash instead of a blank gap (inputs need a placeholder, even " ", for this). */
+  .locked .input:placeholder-shown { display: none; }
+  .locked div:has(> .input:placeholder-shown)::after { content: "—"; @apply block py-2 text-stone-400; }
+  .locked [data-edit-only] { display: none; }
+  .locked .label { @apply mb-0 text-xs font-medium tracking-wide text-stone-500 uppercase; }
+  .locked button, .locked input[type="file"] { display: none; }
+  .locked input[type="checkbox"], .locked input[type="radio"] { @apply cursor-default; accent-color: var(--color-stone-500); }
   .chip-brand { @apply inline-flex items-center rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-100; }
 }
+
+@keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }

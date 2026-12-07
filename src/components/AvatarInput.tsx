@@ -30,7 +30,7 @@ export function AvatarInput({ name, initial, personName, hint }:
           </button>
           {value && <button type="button" className="text-stone-500 hover:text-red-600" onClick={() => setValue("")}>Remove</button>}
         </div>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-stone-500" data-edit-only>
           {hint ?? "Cropped to a square and shrunk on your device before upload."}
           {value && ` (${Math.round((value.length * 3) / 4 / 1024)} KB)`}
         </p>

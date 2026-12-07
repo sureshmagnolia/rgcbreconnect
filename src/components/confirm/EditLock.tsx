@@ -19,12 +19,18 @@ export function useEditLock(state: { ok?: string; error?: string }) {
   const [locked, setLocked] = useState(true);
   const [dirty, setDirty] = useState(false);
   const [version, setVersion] = useState(0);   // bump to remount the fields with their saved values
+  const [nudged, setNudged] = useState(0);     // someone tried to type while locked: point at the Edit button
 
   useEffect(() => { if (state.ok) { setLocked(true); setDirty(false); } }, [state]);
 
   return {
-    locked, dirty, version,
+    locked, dirty, version, nudged,
     edit: () => setLocked(false),
+    /** Props for the fieldset: read-only look while locked, and a nudge towards Edit if someone clicks in. */
+    fieldset: () => ({
+      key: version, disabled: locked, className: locked ? "locked" : "",
+      onPointerDown: () => { if (locked) setNudged((n) => n + 1); },
+    }),
     touch: () => { if (!locked) setDirty(true); },
     cancel: async () => {
       if (dirty && !(await confirm({
@@ -46,10 +52,11 @@ export function EditLockBar({ lock, busy, label = "details", state, compact }: {
       <div key="locked" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm">
         <span className="text-stone-600">
           {state?.ok && <b className="mr-1 text-brand-700">✓ {state.ok}</b>}
-          🔒 Your {label} is locked to prevent accidental changes.
+          🔒 Your {label} is locked to prevent accidental changes. {lock.nudged ? <b className="text-amber-800">Press Edit to make changes.</b> : null}
         </span>
         {/* key: a distinct element from Save, so the click that unlocks can never turn into a submit */}
-        <button key="edit" type="button" onClick={lock.edit} className="btn py-1.5">✏️ Edit</button>
+        <button key={`edit-${lock.nudged}`} type="button" onClick={lock.edit}
+          className={`btn py-1.5 ${lock.nudged ? "animate-[nudge_0.5s_ease-in-out_2] ring-4 ring-amber-300" : ""}`}>✏️ Edit</button>
       </div>
     );
   }

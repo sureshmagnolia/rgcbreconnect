@@ -14,7 +14,7 @@ function Field({ name, label, d, type = "text", span, placeholder }:
   return (
     <div className={span ? "sm:col-span-2" : ""}>
       <label className="label" htmlFor={name}>{label}</label>
-      <input id={name} name={name} type={type} defaultValue={d ?? ""} className="input" placeholder={placeholder} />
+      <input id={name} name={name} type={type} defaultValue={d ?? ""} className="input" placeholder={placeholder ?? " "} />
     </div>
   );
 }
@@ -32,7 +32,8 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists, contact
     <form action={action} onInput={lock.touch} onChange={lock.touch} className="space-y-6">
       <EditLockBar lock={lock} busy={busy} label="profile" state={state} />
       {/* key: Cancel remounts the fields with their saved values. disabled: read-only until Edit. */}
-      <fieldset key={lock.version} disabled={lock.locked} className="space-y-6 disabled:[&_.card]:bg-stone-50/60">
+      {(() => { const { key, className, ...fs } = lock.fieldset(); return (
+      <fieldset key={key} {...fs} className={`space-y-6 ${className}`}>
       <section className="card">
         <h2 className="mb-3 font-semibold">Photo</h2>
         <AvatarInput name="avatar" initial={p.avatar} personName={p.full_name} />
@@ -63,7 +64,7 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists, contact
           placeholder="single-cell RNA-seq, Plasmodium, CRISPR screens, flow cytometry" />
         <div className="sm:col-span-2">
           <label className="label" htmlFor="bio">About</label>
-          <textarea id="bio" name="bio" rows={4} maxLength={2000} defaultValue={p.bio ?? ""} className="input" />
+          <textarea id="bio" name="bio" rows={4} maxLength={2000} defaultValue={p.bio ?? ""} className="input" placeholder=" " />
         </div>
         <Field name="orcid" label="ORCID iD" d={p.orcid} placeholder="0000-0002-1825-0097" />
         <Field name="linkedin_url" label="LinkedIn URL" d={p.linkedin_url} />
@@ -150,7 +151,7 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists, contact
         </label>
       </section>
 
-      </fieldset>
+      </fieldset>); })()}
       <EditLockBar lock={lock} busy={busy} label="profile" compact />
     </form>
   );
