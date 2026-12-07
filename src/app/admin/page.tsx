@@ -137,13 +137,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const candidates = ((found ?? []) as Row[]).filter((p) => p.user_id && !ids.includes(p.user_id));
 
     const RoleButtons = ({ uid, role }: { uid: string; role?: string }) => (
-      <form action={superSetAdminRole} className="flex flex-wrap gap-1">
-        <input type="hidden" name="user_id" value={uid} />
-        {role !== "admin" && <button name="role" value="admin" className="btn-ghost py-1 text-xs">{role ? "Make admin" : "Make admin"}</button>}
-        {role !== "super_admin" && <button name="role" value="super_admin" className="btn-ghost py-1 text-xs">Make super admin</button>}
-        {role && <button name="role" value="remove" className="btn-ghost py-1 text-xs text-red-700"
-          disabled={role === "super_admin" && supers <= 1}>Remove</button>}
-      </form>
+      <div className="flex flex-wrap gap-1">
+        {([["admin", "Make admin"], ["super_admin", "Make super admin"], ["remove", "Remove"]] as const)
+          .filter(([v]) => (v === "remove" ? !!role : v !== role))
+          .map(([v, label]) => (
+            <form key={v} action={superSetAdminRole}>
+              <input type="hidden" name="user_id" value={uid} />
+              <input type="hidden" name="role" value={v} />
+              <button className={`btn-ghost py-1 text-xs${v === "remove" ? " text-red-700" : ""}`}
+                disabled={v === "remove" && role === "super_admin" && supers <= 1}>{label}</button>
+            </form>
+          ))}
+      </div>
     );
 
     return (

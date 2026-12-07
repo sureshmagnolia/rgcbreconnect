@@ -38,8 +38,7 @@ export default async function Quiz() {
               <span className={`chip shrink-0 ${q.closed ? "" : "bg-brand-50 text-brand-700"}`}>{q.closed ? "Closed" : left(q.closes_at)}</span>
             </div>
             {q.image && <img src={q.image} alt="Quiz picture" className="max-h-80 rounded-lg" loading="lazy" />}
-            <form action={answerQuiz} className="grid gap-2 sm:grid-cols-2">
-              <input type="hidden" name="quiz_id" value={q.id} />
+            <div className="grid gap-2 sm:grid-cols-2">
               {q.options.map((o, i) => {
                 const n = i + 1;
                 const picked = q.my_choice === n, right = q.closed && q.answer === n;
@@ -47,10 +46,14 @@ export default async function Quiz() {
                 return q.my_choice || q.closed ? (
                   <div key={n} className={`rounded-md border px-3 py-2 text-sm ${style}`}>{right ? "✓ " : picked ? "• " : ""}{o}</div>
                 ) : (
-                  <button key={n} name="pick" value={n} className="rounded-md border border-stone-300 px-3 py-2 text-left text-sm hover:border-brand-500 hover:bg-brand-50">{o}</button>
+                  <form key={n} action={answerQuiz}>
+                    <input type="hidden" name="quiz_id" value={q.id} />
+                    <input type="hidden" name="pick" value={n} />
+                    <button className="w-full rounded-md border border-stone-300 px-3 py-2 text-left text-sm hover:border-brand-500 hover:bg-brand-50">{o}</button>
+                  </form>
                 );
               })}
-            </form>
+            </div>
             <p className="text-xs text-stone-500">
               {q.answers} {q.answers === 1 ? "answer" : "answers"}
               {q.closed && q.answers > 0 && q.correct !== null ? ` · ${Math.round((q.correct / q.answers) * 100)}% got it right` : ""}

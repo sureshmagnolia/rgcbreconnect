@@ -228,15 +228,37 @@ export async function endorseAsSupervisor(f: FormData) {
   revalidatePath("/applications");
 }
 
-export async function reviewRequest(f: FormData) {
+// Approve and reject are separate actions on separate forms. Never infer the decision from which button
+// was clicked: browsers/React do not reliably send a submit button's name=value, and a missing value
+// must never turn an approval into a rejection.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export async function approveRequest(f: FormData) {
   const { supabase } = await requireAdmin();
   const id = String(f.get("id"));
-  const { error } = await supabase.rpc("review_join_request", {
-    req: id,
-    approve: f.get("decision") === "approve",
-    note: str(f, "note", 500),
-  });
-  if (error) { friendly(error, "review"); throw new Error("Could not record the decision."); }
+  if (!UUID_RE.test(id)) throw new Error("Bad request");
+  const { error } = await supabase.rpc("review_join_request", { req: id, approve: true, note: str(f, "note", 500) });
+  if (error) { friendly(error, "approve"); throw new Error("Could not approve: it may already have been decided. Reload the page."); }
+  await notifyIfApproved(id);
+  revalidatePath("/applications");
+}
+
+export async function rejectRequest(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(f.get("id"));
+  if (!UUID_RE.test(id) || f.get("confirm") !== "reject") throw new Error("Bad request");
+  const { error } = await supabase.rpc("review_join_request", { req: id, approve: false, note: str(f, "note", 500) });
+  if (error) { friendly(error, "reject"); throw new Error("Could not reject: it may already have been decided. Reload the page."); }
+  revalidatePath("/applications");
+}
+
+/** Undo a mistaken rejection: approve a rejected application (database checks they aren't already a member). */
+export async function reapproveRequest(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(f.get("id"));
+  if (!UUID_RE.test(id)) throw new Error("Bad request");
+  const { error } = await supabase.rpc("reapprove_join_request", { req: id });
+  if (error) { friendly(error, "reapprove"); throw new Error("Could not approve this application. Has the migration 0011 been run?"); }
   await notifyIfApproved(id);
   revalidatePath("/applications");
 }

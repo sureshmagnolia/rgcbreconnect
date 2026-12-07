@@ -88,12 +88,15 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
             {e.link && !mine && !past && <p className="text-xs text-stone-500">RSVP to see the joining link.</p>}
             <div className="flex flex-wrap items-center gap-3">
               {!past && (
-                <form action={rsvp} className="flex gap-1">
-                  <input type="hidden" name="event_id" value={e.id} />
-                  <button name="status" value="going" className={mine === "going" ? "btn py-1.5" : "btn-ghost py-1.5"}>✓ Going</button>
-                  <button name="status" value="maybe" className={mine === "maybe" ? "btn py-1.5" : "btn-ghost py-1.5"}>Maybe</button>
-                  {mine && <button name="status" value="none" className="btn-ghost py-1.5 text-stone-500">Can&apos;t go</button>}
-                </form>
+                <div className="flex gap-1">
+                  {([["going", "✓ Going"], ["maybe", "Maybe"], ...(mine ? [["none", "Can't go"]] : [])] as const).map(([v, label]) => (
+                    <form key={v} action={rsvp}>
+                      <input type="hidden" name="event_id" value={e.id} />
+                      <input type="hidden" name="status" value={v} />
+                      <button className={mine === v ? "btn py-1.5" : `btn-ghost py-1.5${v === "none" ? " text-stone-500" : ""}`}>{label}</button>
+                    </form>
+                  ))}
+                </div>
               )}
               <div className="flex -space-x-2">
                 {going.slice(0, 8).map((r) => { const p = who.get(r.user_id); return p ? <span key={r.user_id} title={p.full_name} className="rounded-full ring-2 ring-white"><Avatar src={p.avatar} name={p.full_name} size={28} /></span> : null; })}

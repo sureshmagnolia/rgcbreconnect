@@ -2,7 +2,7 @@ import Link from "next/link";
 import { timeAgo } from "@/lib/feed";
 import { requireVerified } from "@/lib/auth";
 import { ENDORSEMENTS_NEEDED, PROGRAMS } from "@/lib/constants";
-import { endorse, endorseAsSupervisor, reviewRequest } from "@/app/actions";
+import { approveRequest, endorse, endorseAsSupervisor, reapproveRequest, rejectRequest } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import type { PendingApplication } from "@/lib/types";
 
@@ -99,20 +99,29 @@ export default async function ApplicationsPage() {
                   <form action={endorse}>
                     <input type="hidden" name="id" value={a.id} />
                     {a.endorsed_by_me ? (
-                      <button name="withdraw" value="1" className="btn-ghost w-full">✓ You vouched · withdraw</button>
+                      <><input type="hidden" name="withdraw" value="1" />
+                      <button className="btn-ghost w-full">✓ You vouched · withdraw</button></>
                     ) : (
                       <button className="btn w-full">I know them: endorse</button>
                     )}
                   </form>
                   {isAdmin && (
-                    <form action={reviewRequest} className="space-y-2 border-t border-stone-100 pt-3">
-                      <input type="hidden" name="id" value={a.id} />
-                      <input name="note" className="input" placeholder="Moderator note (optional)" />
-                      <div className="flex gap-2">
-                        <button name="decision" value="approve" className="btn-ghost flex-1 text-brand-700">Approve now</button>
-                        <button name="decision" value="reject" className="btn-ghost flex-1 text-red-700">Reject</button>
-                      </div>
-                    </form>
+                    <div className="space-y-2 border-t border-stone-100 pt-3">
+                      <form action={approveRequest} className="space-y-2">
+                        <input type="hidden" name="id" value={a.id} />
+                        <input name="note" className="input" placeholder="Moderator note (optional)" />
+                        <button className="btn w-full">✓ Approve now</button>
+                      </form>
+                      <details className="text-sm">
+                        <summary className="cursor-pointer text-center text-red-700">Reject…</summary>
+                        <form action={rejectRequest} className="mt-2 space-y-2">
+                          <input type="hidden" name="id" value={a.id} />
+                          <input type="hidden" name="confirm" value="reject" />
+                          <input name="note" className="input" placeholder="Reason (optional)" />
+                          <button className="btn-ghost w-full text-red-700">Yes, reject {a.full_name.split(" ")[0]}</button>
+                        </form>
+                      </details>
+                    </div>
                   )}
                 </div>
               </li>
@@ -141,6 +150,12 @@ export default async function ApplicationsPage() {
                     {r.reviewer_note ? ` · ${r.reviewer_note}` : ""}
                     {r.reviewed_at ? ` · ${timeAgo(r.reviewed_at)}` : ""}
                   </span>
+                  {r.status === "rejected" && !m && (
+                    <form action={reapproveRequest} className="w-full text-right">
+                      <input type="hidden" name="id" value={r.id} />
+                      <button className="text-xs font-medium text-brand-700 underline">Rejected by mistake? Approve now</button>
+                    </form>
+                  )}
                 </li>
               );
             })}
