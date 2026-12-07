@@ -34,6 +34,7 @@ export default async function Notifications() {
     event: <>📅 {name} is going to your event “{n.detail}”</>,
     paper: <>📄 New paper on your ORCID: “{n.detail}”. Share it as a shout-out?</>,
     spotlight: <>🌟 You&apos;re featured as alumnus of the month: “{n.detail}”</>,
+    poll: <>🗳️ New poll: “{n.detail}”. Have your say!</>,
     lab_family: <>🌳 {n.detail} from your lab family just joined ReConnect. Say welcome!</>,
   } as Record<string, React.ReactNode>)[n.kind] ?? n.kind;
 
@@ -47,7 +48,7 @@ export default async function Notifications() {
             const a = n.actor_id ? who.get(n.actor_id) : null;
             const name = a?.full_name ?? (n.actor_id ? "A member" : "RGCB ReConnect");
             const href = n.post_id ? `/posts/${n.post_id}`
-              : ({ welcome: "/home", endorsed: "/pending", in_town: "/community/town", event: "/community/events", spotlight: "/community/spotlight",
+              : ({ welcome: "/home", endorsed: "/pending", in_town: "/community/town", event: "/community/events", spotlight: "/community/spotlight", poll: "/community/polls",
                    paper: "/home#composer", birthday: "/home" } as Record<string, string>)[n.kind]
               ?? (a && (n.kind === "coffee" || n.kind === "lab_family") ? `/members/${a.id}` : "#");
             return (

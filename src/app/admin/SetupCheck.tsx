@@ -44,7 +44,7 @@ export async function SetupCheck({ supabase }: { supabase: SupabaseClient }) {
     const { error } = await createAdminClient().from("media_files").select("id", { head: true, count: "exact" });
     rows.push({ label: "Supabase secret key works", ok: !error, detail: error ? `${error.message}. Is it this project's service_role / secret key?` : "Yes" });
   }
-  const tables: [string, string, string][] = [["scientists", "id", "0007"], ["trips", "id", "0009"], ["join_requests", "phone", "0010"]];
+  const tables: [string, string, string][] = [["scientists", "id", "0007"], ["trips", "id", "0009"], ["join_requests", "phone", "0010"], ["polls", "id", "0012"]];
   for (const [t, col, mig] of tables) {
     const { error } = await supabase.from(t).select(col).limit(1);
     rows.push({ label: `Database migration ${mig}`, ok: !error, detail: error ? `Not run yet: run supabase/migrations/${mig}_*.sql in Supabase → SQL Editor.` : "Done" });

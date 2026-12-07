@@ -20,7 +20,7 @@ const ROW = "id, user_id, full_name, avatar, program, batch_year, pi_name, statu
 
 const ACTION_LABEL: Record<string, string> = {
   application_approved: "✅ approved application", application_auto_approved: "🤝 auto-approved (endorsements/supervisor)",
-  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_reinstated: "♻️ reinstated",
+  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data",
   member_role_set: "🎓 changed role of", admin_role_set: "🛡️ changed admin role of", admin_removed: "🛡️ removed admin",
   posts_removed: "🗑️ removed a post by", comments_removed: "🗑️ removed a comment by",
   scientist_inserted: "🔬 added scientist", scientist_updated: "🔬 edited scientist", scientist_deleted: "🔬 removed scientist",

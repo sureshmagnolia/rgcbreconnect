@@ -165,3 +165,66 @@ export async function adminDeleteSpotlight(f: FormData) {
   if (UUID.test(id)) await supabase.from("spotlights").delete().eq("id", id);
   revalidatePath("/community/spotlight");
 }
+
+// ─── Polls ───
+// Votes go through cast_poll_vote(); secret votes are never readable by anyone else (enforced in the database).
+const CHOICES = ["agree", "disagree", "neutral", "other"];
+
+export async function castPollVote(_: CState, f: FormData): Promise<CState> {
+  const { supabase } = await requireVerified();
+  const p = String(f.get("poll_id")), pick = String(f.get("choice") ?? "");
+  const vis = String(f.get("visibility") ?? "");
+  if (!UUID.test(p)) return { error: "Bad request" };
+  if (!CHOICES.includes(pick)) return { error: "Choose agree, disagree, neutral or something else." };
+  if (vis !== "open" && vis !== "secret") return { error: "Choose whether your vote is open or secret." };
+  const note = str(f, "comment", 500);
+  if (pick === "other" && (!note || note.length < 2)) return { error: "Write what you'd like to say." };
+  const { error } = await supabase.rpc("cast_poll_vote", { p, pick, note, open_vote: vis === "open" });
+  if (error) return { error: msg(error) };
+  revalidatePath("/community/polls");
+  return { ok: vis === "open" ? "Vote saved. Members can see your choice." : "Vote saved secretly. Only the count is shown." };
+}
+
+export async function withdrawPollVote(f: FormData) {
+  const { supabase } = await requireVerified();
+  const p = String(f.get("poll_id"));
+  if (UUID.test(p)) await supabase.rpc("withdraw_poll_vote", { p });
+  revalidatePath("/community/polls");
+}
+
+export async function adminCreatePoll(_: CState, f: FormData): Promise<CState> {
+  const { supabase } = await requireAdmin();
+  const question = str(f, "question", 300);
+  const days = Math.min(Math.max(Number(f.get("days")) || 7, 1), 60);
+  if (!question || question.length < 5) return { error: "Write the question or statement to vote on." };
+  const { error } = await supabase.from("polls").insert({
+    question, details: str(f, "details", 3000), closes_at: new Date(Date.now() + days * 86400e3).toISOString(),
+  });
+  if (error) return { error: msg(error) };
+  revalidatePath("/community/polls");
+  return { ok: "Poll is live. Members have been notified." };
+}
+
+export async function adminClosePoll(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(f.get("id"));
+  if (UUID.test(id)) await supabase.from("polls").update({ closes_at: new Date().toISOString() }).eq("id", id);
+  revalidatePath("/community/polls");
+}
+
+export async function adminDeletePoll(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(f.get("id"));
+  if (UUID.test(id)) await supabase.from("polls").delete().eq("id", id);
+  revalidatePath("/community/polls");
+}
+
+export async function superClearPolls(_: CState, f: FormData): Promise<CState> {
+  const { supabase, isSuperAdmin } = await requireAdmin();
+  if (!isSuperAdmin) return { error: "Only super admins can clear poll data." };
+  if (String(f.get("confirm")).trim().toUpperCase() !== "CLEAR") return { error: "Type CLEAR to confirm." };
+  const { data, error } = await supabase.rpc("clear_poll_data");
+  if (error) return { error: msg(error) };
+  revalidatePath("/community/polls");
+  return { ok: `Cleared ${data ?? 0} polls and all their votes.` };
+}
