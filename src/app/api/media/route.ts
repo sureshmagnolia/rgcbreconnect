@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, hasServiceKey } from "@/lib/supabase/admin";
 import { isSmallImage } from "@/lib/image";
 import { MAX_MEDIA_BYTES, mediaConfigured, sniffMime, uploadToDrive } from "@/lib/media";
 
@@ -10,7 +10,7 @@ const DAILY_UPLOADS = 30;
 export async function POST(request: Request) {
   const { supabase, user, isVerified } = await getViewer();
   if (!user || !isVerified) return NextResponse.json({ error: "Members only." }, { status: 403 });
-  if (!mediaConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY)
+  if (!mediaConfigured() || !hasServiceKey())
     return NextResponse.json({ error: "Photo uploads aren't set up yet." }, { status: 503 });
 
   const since = new Date(Date.now() - 864e5).toISOString();

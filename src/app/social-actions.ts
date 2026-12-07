@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireVerified, getViewer } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, hasServiceKey } from "@/lib/supabase/admin";
 import { deleteFromDrive } from "@/lib/media";
 import { POST_TAGS, REACTIONS } from "@/lib/constants";
 
@@ -48,7 +48,7 @@ export async function deletePost(f: FormData) {
   if (error || !count) return;
   // Clean up the post's files in Drive (author or moderator only got this far).
   const mediaIds = (post?.media as string[]) ?? [];
-  if (mediaIds.length && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (mediaIds.length && hasServiceKey()) {
     const admin = createAdminClient();
     const { data: rows } = await admin.from("media_files").select("id, drive_id").in("id", mediaIds);
     await Promise.all((rows ?? []).map((r) => deleteFromDrive(r.drive_id)));

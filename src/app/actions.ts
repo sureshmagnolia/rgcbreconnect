@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getViewer, requireAdmin, requireVerified } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, hasServiceKey } from "@/lib/supabase/admin";
 import { OPPORTUNITY_TYPES, PROGRAMS } from "@/lib/constants";
-import { sendEmail } from "@/lib/email";
+import { emailConfigured, sendEmail } from "@/lib/email";
 import { isSmallImage } from "@/lib/image";
 import { deleteFromDrive } from "@/lib/media";
 
@@ -190,7 +190,7 @@ export async function closeOpportunity(f: FormData) {
 
 // ─── Endorsements & moderation ───
 async function notifyIfApproved(requestId: string) {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  if (!hasServiceKey()) return;
   const { data: r } = await createAdminClient().from("join_requests")
     .select("email, full_name, status").eq("id", requestId).maybeSingle();
   if (r?.status !== "approved" || !r.email) return;
@@ -261,8 +261,8 @@ export async function sendContact(_: FormState, f: FormData): Promise<FormState>
     .insert({ from_user: user.id, to_profile, subject, message }).select("id").single();
   if (error) return { error: friendly(error, "contact") };
 
-  if (!process.env.RESEND_API_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY)
-    return { ok: "Message saved. (Email relay not configured yet; a moderator will forward it.)" };
+  if (!emailConfigured() || !hasServiceKey())
+    return { ok: "Message saved. (Email isn't set up yet; a moderator will forward it.)" };
 
   const admin = createAdminClient();
   const { data: contact } = await admin.from("profile_contacts").select("email").eq("profile_id", to_profile).maybeSingle();
@@ -286,7 +286,7 @@ export async function deleteMyAccount(_: FormState, f: FormData): Promise<FormSt
   const { supabase, user, profile } = await getViewer();
   if (!user) redirect("/login");
   if (String(f.get("confirm")).trim().toUpperCase() !== "DELETE") return { error: 'Type DELETE to confirm.' };
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { error: "Account deletion isn't configured yet. Please contact a moderator." };
+  if (!hasServiceKey()) return { error: "Account deletion isn't configured yet. Please contact a moderator." };
 
   const admin = createAdminClient();
   // Their files in Google Drive first (rows cascade with the login below).

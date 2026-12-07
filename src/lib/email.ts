@@ -1,5 +1,9 @@
 import "server-only";
-import { sendViaScript } from "./media";
+import { mediaConfigured, sendViaScript } from "./media";
+
+/** True if either Resend or the Apps Script can send email. */
+export const emailConfigured = () =>
+  !!(process.env.RESEND_API_KEY && process.env.RELAY_FROM_EMAIL) || mediaConfigured();
 
 /**
  * Sends a plain-text email. Uses Resend when RESEND_API_KEY and RELAY_FROM_EMAIL are set;
