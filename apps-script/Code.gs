@@ -1,5 +1,5 @@
 /**
- * RGCB ReConnect — private media store on Google Drive.
+ * RGCB ReConnect — private media store on Google Drive, and essential email via Gmail.
  *
  * Only the ReConnect server talks to this script. Browsers never call it directly.
  * Every request must carry an HMAC-SHA256 signature made with SHARED_SECRET.
@@ -7,9 +7,14 @@
  * Files stay PRIVATE in your Drive (never shared by link). The script only ever touches
  * files inside the one folder named by FOLDER_ID.
  *
+ * Email: the "mail" action sends plain-text emails from the Google account that owns this script
+ * (use a dedicated account such as rgcb.reconnect@gmail.com, so your personal address stays private).
+ * The message itself is covered by the signature, and a daily cap protects your Gmail quota.
+ *
  * Setup (Project Settings → Script properties):
- *   SHARED_SECRET = a long random string (the same value as MEDIA_SCRIPT_SECRET in Vercel)
- *   FOLDER_ID     = ID of a new, empty Drive folder (from its URL)
+ *   SHARED_SECRET    = a long random string (the same value as MEDIA_SCRIPT_SECRET in Vercel)
+ *   FOLDER_ID        = ID of a new, empty Drive folder (from its URL)
+ *   MAIL_DAILY_LIMIT = optional, emails per day (default 80; free Gmail allows about 100)
  * Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone.
  * Put the /exec URL in Vercel as MEDIA_SCRIPT_URL. Never commit it or the secret.
  */
@@ -31,6 +36,7 @@ function doPost(e) {
       case 'upload': return json_(upload_(req));
       case 'get':    return json_(get_(req));
       case 'delete': return json_(remove_(req));
+      case 'mail':   return json_(mail_(req));
       default:       return json_({ error: 'unknown action' });
     }
   } catch (err) {
@@ -86,6 +92,39 @@ function get_(req) {
 function remove_(req) {
   ownFile_(req.id).setTrashed(true);
   return { ok: true };
+}
+
+var EMAIL_RE = /^[^\s@<>(),;:"\[\]]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+
+/** Send one plain-text email. The signed sha256 covers to, reply-to, subject and body, so nothing can be swapped. */
+function mail_(req) {
+  var to = String(req.to || ''), replyTo = String(req.replyTo || '');
+  var subject = String(req.subject || ''), body = String(req.body || '');
+  if (!EMAIL_RE.test(to)) throw new Error('bad recipient');
+  if (replyTo && !EMAIL_RE.test(replyTo)) throw new Error('bad reply-to');
+  if (!subject || subject.length > 200 || /[\r\n]/.test(subject)) throw new Error('bad subject');
+  if (!body || body.length > 10000) throw new Error('bad body');
+  var digest = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+    [to, replyTo, subject, body].join('\n'), Utilities.Charset.UTF_8));
+  if (digest !== req.sha256) throw new Error('checksum mismatch');
+
+  // Daily cap, counted per calendar day in India, well inside Gmail's own limit.
+  var props = PropertiesService.getScriptProperties();
+  var limit = Number(props.getProperty('MAIL_DAILY_LIMIT')) || 80;
+  var day = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var key = 'mail:' + day, sent = Number(props.getProperty(key)) || 0;
+    if (sent >= limit || MailApp.getRemainingDailyQuota() < 1) throw new Error('daily email limit reached');
+    var opts = { name: 'RGCB ReConnect' };
+    if (replyTo) opts.replyTo = replyTo;
+    MailApp.sendEmail(to, subject, body, opts);
+    props.setProperty(key, String(sent + 1));
+    return { ok: true, left: limit - sent - 1 };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function hex_(bytes) {

@@ -47,6 +47,19 @@ export async function deleteFromDrive(driveId: string) {
   await call("delete", { id: driveId }).catch((e) => console.error("[media delete]", driveId, e.message));
 }
 
+/** Essential email through the same script (sent from the script owner's Gmail). Returns false if not sent. */
+export async function sendViaScript(to: string, subject: string, body: string, replyTo?: string | null): Promise<boolean> {
+  if (!mediaConfigured()) return false;
+  const sha256 = createHash("sha256").update([to, replyTo ?? "", subject, body].join("\n"), "utf8").digest("hex");
+  try {
+    await call("mail", { to, replyTo: replyTo ?? "", subject, body, sha256 });
+    return true;
+  } catch (e) {
+    console.error("[mail via script]", (e as Error).message);
+    return false;
+  }
+}
+
 /** Check the real file type from its first bytes, not from what the browser claims. */
 export function sniffMime(b: Buffer): MediaMime | null {
   if (b.length < 12) return null;
