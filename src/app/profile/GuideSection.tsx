@@ -17,9 +17,11 @@ export async function GuideSection({ supabase, profile, scientists }: { supabase
   ]);
   const claimName = claim ? (claim.new_name ?? scientists.find((s) => s.id === claim.scientist_id)?.full_name ?? "") : "";
 
+  // Most members are not guides: keep this folded away unless it applies to them.
+  const relevant = !!mine || !!claim;
   return (
-    <section id="guide" className="card mt-6 scroll-mt-4 space-y-3">
-      <h2 className="font-semibold">🧑‍🔬 Also a guide / PI at RGCB?</h2>
+    <details id="guide" open={relevant} className="card mt-6 scroll-mt-4 space-y-3 [&[open]>summary]:mb-3">
+      <summary className="cursor-pointer font-semibold">🧑‍🔬 {mine ? "Your lab" : "Also a guide / PI at RGCB?"}</summary>
       {mine ? (
         <p className="text-sm">
           ✓ You head the <Link href={`/labs/${mine.id}`} className="font-medium text-brand-700 hover:underline">{mine.full_name} lab</Link>.
@@ -51,6 +53,6 @@ export async function GuideSection({ supabase, profile, scientists }: { supabase
           </ActionForm>
         </>
       )}
-    </section>
+    </details>
   );
 }

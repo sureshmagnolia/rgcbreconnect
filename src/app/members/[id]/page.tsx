@@ -98,16 +98,14 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         {isMe && <Link href="/profile" className="btn-ghost">Edit my profile</Link>}
       </article>
 
-      <section className="space-y-4 lg:col-start-1">
+      {(wall.length > 0 || (!isMe && p.status === "verified")) && <section className="space-y-4 lg:col-start-1">
         <h2 className="text-lg font-semibold">{isMe ? "Your wall" : `${p.full_name.split(" ")[0]}'s wall`} <span className="text-sm font-normal text-stone-500">· wishes & shout-outs</span></h2>
         {!isMe && p.status === "verified" && (
           <Composer about={{ id: p.id, name: p.full_name }} kind={birthdayToday ? "wish" : "general"} showTags={false}
             placeholder={birthdayToday ? `Happy birthday, ${p.full_name.split(" ")[0]}! 🎂` : `Congratulate or say hi to ${p.full_name.split(" ")[0]}…`} />
         )}
-        {wall.length === 0
-          ? <p className="text-sm text-stone-500">{isMe ? "Wishes and shout-outs from others will appear here." : "Nothing here yet. Be the first to write something!"}</p>
-          : wall.map((post) => <PostCard key={post.id} post={post} me={user.id} isAdmin={isAdmin} />)}
-      </section>
+        {wall.map((post) => <PostCard key={post.id} post={post} me={user.id} isAdmin={isAdmin} />)}
+      </section>}
 
       <aside className="space-y-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {!isMe && p.status === "verified" && <ContactForm toProfile={p.id} name={p.full_name} />}

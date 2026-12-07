@@ -18,6 +18,10 @@ export default async function LabsPage({ searchParams }: { searchParams: Promise
   if (sp.show === "current") labs = labs.filter((l) => l.is_current);
   if (sp.show === "former") labs = labs.filter((l) => !l.is_current);
   const total = labs.reduce((n, l) => n + l.members, 0);
+  // Contextual: list labs that have members on ReConnect; all scientists only when searching or asked.
+  const everyone = !!q || sp.show === "all";
+  const hidden = everyone ? 0 : labs.filter((l) => l.members === 0).length;
+  if (!everyone) labs = labs.filter((l) => l.members > 0);
 
   return (
     <div className="space-y-5">
@@ -38,11 +42,14 @@ export default async function LabsPage({ searchParams }: { searchParams: Promise
       <form className="flex flex-wrap gap-2">
         <input name="q" defaultValue={sp.q} className="input max-w-xs" placeholder="Search a scientist or division" />
         <select name="show" defaultValue={sp.show ?? ""} className="input max-w-40">
-          <option value="">All labs</option><option value="current">Current scientists</option><option value="former">Former scientists</option>
+          <option value="">Labs with members</option><option value="all">All scientists</option><option value="current">Current scientists</option><option value="former">Former scientists</option>
         </select>
         <button className="btn">Search</button>
       </form>
-      <p className="text-sm text-stone-500">{labs.length} labs · {total} members placed in a lab family</p>
+      <p className="text-sm text-stone-500">
+        {labs.length} labs · {total} members placed in a lab family
+        {hidden > 0 && <> · <Link href="/labs?show=all" className="underline">show {hidden} more scientists</Link> whose labmates haven&apos;t joined yet</>}
+      </p>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {labs.map((l) => (
           <li key={l.id}>
@@ -54,8 +61,7 @@ export default async function LabsPage({ searchParams }: { searchParams: Promise
               {l.division && <p className="text-xs text-stone-500">{l.division}</p>}
               <p className="mt-2 text-sm">
                 {l.members > 0
-                  ? <><b>{l.members}</b> {l.members === 1 ? "member" : "members"}{l.first_batch ? ` · batches ${l.first_batch}${l.last_batch !== l.first_batch ? `–${l.last_batch}` : ""}` : ""}</>
-                  : <span className="text-stone-400">No members yet. Invite your labmates!</span>}
+                  && <><b>{l.members}</b> {l.members === 1 ? "member" : "members"}{l.first_batch ? ` · batches ${l.first_batch}${l.last_batch !== l.first_batch ? `–${l.last_batch}` : ""}` : ""}</>}
               </p>
             </Link>
           </li>

@@ -54,6 +54,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
           ))}
           <Link href="/community/polls" className="rounded-md px-3 py-1.5 text-stone-600">🗳️ Polls →</Link>
+          <Link href="/community/quiz" className="rounded-md px-3 py-1.5 text-stone-600">🧠 Quiz →</Link>
+          <Link href="/community/spotlight" className="rounded-md px-3 py-1.5 text-stone-600">🌟 Spotlight →</Link>
           <Link href="/applications" className="rounded-md px-3 py-1.5 text-stone-600">Applications →</Link>
         </nav>
       </div>

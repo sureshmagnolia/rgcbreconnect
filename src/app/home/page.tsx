@@ -179,16 +179,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
       <aside className="space-y-5">
         <CommunityBoxes c={community} />
         {myLab && (
-          <PeopleBox title="🧑‍🔬 Your students" people={(students ?? []) as Mini[]} href={`/labs/${myLab.id}`}
-            empty="None of your students have joined yet. Invite them: you can approve them yourself." />
+          <PeopleBox title="🧑‍🔬 Your students" people={(students ?? []) as Mini[]} href={`/labs/${myLab.id}`} />
         )}
         {(!myLab || studentOf) && (
           <PeopleBox title={!myLab && profile?.program === "faculty" ? "🌳 Your students" : "🌳 Your lab family"} people={(lab ?? []) as Mini[]}
-            href={studentOf ? `/labs/${studentOf}` : undefined}
-            empty={profile?.pi_name ? "No labmates have joined yet. Invite them!" : "Add your PI to your profile to see your lab family."} />
+            href={studentOf ? `/labs/${studentOf}` : undefined} />
         )}
-        <PeopleBox title={`🎓 Batch of ${profile?.batch_year ?? "…"}`} people={(batch ?? []) as Mini[]}
-          empty="You're the first from your batch. Invite your batchmates!" />
+        <PeopleBox title={`🎓 Batch of ${profile?.batch_year ?? "…"}`} people={(batch ?? []) as Mini[]} />
         {(near ?? []).length > 0 && <PeopleBox title={`📍 Near you in ${profile?.city ?? profile?.country}`} people={(near ?? []) as Mini[]} />}
 
         {boardRows.length > 0 && (
@@ -201,9 +198,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
                 </li>
               ))}
             </ol>
-            {profile?.batch_year && !boardRows.slice(0, 6).some((r) => r.batch_year === profile.batch_year) && (
-              <p className="mt-2 text-xs text-stone-500">Your batch isn&apos;t in the top 6 yet. Invite your batchmates!</p>
-            )}
           </section>
         )}
 

@@ -5,29 +5,36 @@ import { BottomTabs, TopLinks } from "./NavLinks";
 
 export async function Nav() {
   const { supabase, user, profile, isVerified, isAdmin } = await getViewer();
-  const [{ data: waiting }, { count: unread }, { data: reports }] = await Promise.all([
+  // Polls that are open, or closed in the last 2 weeks (results still interesting).
+  const recentPolls = new Date(Date.now() - 14 * 864e5).toISOString();
+  const [{ data: waiting }, { count: unread }, { data: reports }, { count: polls }] = await Promise.all([
     isVerified ? supabase.rpc("pending_application_count") : Promise.resolve({ data: 0 }),
     user ? supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null)
          : Promise.resolve({ count: 0 }),
     isAdmin ? supabase.rpc("open_report_count") : Promise.resolve({ data: 0 }),
+    isVerified ? supabase.from("polls").select("id", { count: "exact", head: true }).gt("closes_at", recentPolls)
+               : Promise.resolve({ count: 0 }),
   ]);
   const flagged = (reports as number) || 0;
   const apps = (waiting as number) || 0;
+  // Contextual: a tab appears only when there is something behind it. (Admins reach both from the Admin page.)
+  const showPolls = (polls ?? 0) > 0;
+  const showApps = apps > 0;
   const top = [
     { href: "/home", label: "Home", icon: "🏠" },
     { href: "/directory", label: "Directory", icon: "👥" },
     { href: "/community", label: "Community", icon: "🎪" },
-    { href: "/community/polls", label: "Polls", icon: "🗳️" },
+    ...(showPolls ? [{ href: "/community/polls", label: "Polls", icon: "🗳️" }] : []),
     { href: "/opportunities", label: "Opportunities", icon: "💼" },
-    { href: "/applications", label: "Applications", icon: "🤝", badge: apps },
+    ...(showApps ? [{ href: "/applications", label: "Applications", icon: "🤝", badge: apps }] : []),
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: "🛡️", badge: flagged }] : []),
   ];
   const tabs = [
     { href: "/home", label: "Home", icon: "🏠" },
     { href: "/directory", label: "People", icon: "👥" },
     { href: "/community", label: "Community", icon: "🎪" },
-    { href: "/community/polls", label: "Polls", icon: "🗳️" },
-    { href: "/applications", label: "Approve", icon: "🤝", badge: apps },
+    ...(showPolls ? [{ href: "/community/polls", label: "Polls", icon: "🗳️" }] : []),
+    ...(showApps ? [{ href: "/applications", label: "Approve", icon: "🤝", badge: apps }] : []),
     { href: "/profile", label: "Me", icon: "🙂" },
   ];
 
