@@ -4,7 +4,7 @@ import { PROGRAMS } from "@/lib/constants";
 import { timeAgo } from "@/lib/feed";
 import { Avatar } from "@/components/Avatar";
 import {
-  adminDeleteScientist, adminImportScientists, adminSaveScientist, adminSetProgram, adminSetStatus, superSetAdminRole,
+  adminDeleteScientist, adminImportScientists, adminSaveScientist, adminReinstate, adminSetProgram, adminSuspend, superSetAdminRole,
 } from "@/app/admin-actions";
 import { adminResolveReport } from "@/app/community-actions";
 import { SetupCheck } from "./SetupCheck";
@@ -20,7 +20,7 @@ const ROW = "id, user_id, full_name, avatar, program, batch_year, pi_name, statu
 
 const ACTION_LABEL: Record<string, string> = {
   application_approved: "✅ approved application", application_auto_approved: "🤝 auto-approved (endorsements/supervisor)",
-  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data",
+  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_removed: "🚫 removed permanently", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data",
   member_role_set: "🎓 changed role of", admin_role_set: "🛡️ changed admin role of", admin_removed: "🛡️ removed admin",
   posts_removed: "🗑️ removed a post by", comments_removed: "🗑️ removed a comment by",
   scientist_inserted: "🔬 added scientist", scientist_updated: "🔬 edited scientist", scientist_deleted: "🔬 removed scientist",
@@ -69,6 +69,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     if (sp.status === "suspended") q = q.eq("status", "suspended");
     const { data } = await q;
     const rows = (data ?? []) as Row[];
+    const susIds = rows.filter((r) => r.status === "suspended" && r.user_id).map((r) => r.user_id!);
+    const { data: sus } = susIds.length
+      ? await supabase.from("member_suspensions").select("user_id, reason, until, created_at").in("user_id", susIds)
+      : { data: [] };
+    const suspension = new Map(((sus ?? []) as { user_id: string; reason: string; until: string | null; created_at: string }[]).map((x) => [x.user_id, x]));
+    const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
     return (
       <section className="space-y-4">
         <form className="flex flex-wrap gap-2">
@@ -105,16 +111,35 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {locked ? (
                   <span className="text-xs text-stone-400" title="Remove admin rights first">Admin, so can&apos;t suspend</span>
                 ) : m.status === "suspended" ? (
-                  <form action={adminSetStatus}>
-                    <input type="hidden" name="pid" value={m.id} /><input type="hidden" name="status" value="verified" />
-                    <button className="btn-ghost py-1 text-xs text-brand-700">Reinstate</button>
-                  </form>
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md bg-red-50 px-3 py-2 text-xs text-red-800 sm:w-auto">
+                    {(() => {
+                      const x = m.user_id ? suspension.get(m.user_id) : undefined;
+                      return x ? (
+                        <span>
+                          {x.until ? <>Suspended until <b>{day(x.until)}</b></> : <b>Removed permanently</b>}
+                          {" · "}{x.reason}
+                        </span>
+                      ) : <span>Suspended</span>;
+                    })()}
+                    <form action={adminReinstate}>
+                      <input type="hidden" name="pid" value={m.id} />
+                      <button className="btn-ghost bg-white py-1 text-xs text-brand-700">Reinstate</button>
+                    </form>
+                  </div>
                 ) : (
-                  <form action={adminSetStatus} className="flex flex-wrap gap-1">
-                    <input type="hidden" name="pid" value={m.id} /><input type="hidden" name="status" value="suspended" />
-                    <input name="reason" required className="input w-32 py-1 text-xs" placeholder="Reason" />
-                    <button className="btn-ghost py-1 text-xs text-red-700">Suspend</button>
-                  </form>
+                  <details className="text-xs">
+                    <summary className="cursor-pointer text-red-700">Suspend…</summary>
+                    <form action={adminSuspend} className="mt-2 flex flex-wrap gap-1">
+                      <input type="hidden" name="pid" value={m.id} />
+                      <select name="period" defaultValue="30" className="input w-auto py-1 text-xs" aria-label="How long">
+                        <option value="7">7 days</option><option value="30">30 days</option><option value="90">3 months</option>
+                        <option value="180">6 months</option><option value="365">1 year</option>
+                        <option value="permanent">Permanent removal</option>
+                      </select>
+                      <input name="reason" required minLength={3} maxLength={500} className="input w-48 py-1 text-xs" placeholder="Reason (only they will see it)" />
+                      <button className="btn-ghost py-1 text-xs text-red-700">Confirm</button>
+                    </form>
+                  </details>
                 )}
               </li>
             );

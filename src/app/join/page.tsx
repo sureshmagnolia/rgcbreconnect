@@ -13,17 +13,27 @@ export default async function JoinPage() {
   if (isVerified && !adminSetup) redirect("/home");
   if (pending?.status === "pending" && !adminSetup) redirect("/pending");
   if (profile?.status === "suspended" && !isAdmin) {
+    // A timed suspension that has ended lifts itself here, on their next visit (the daily job also does this).
+    const { data: lifted } = await supabase.rpc("lift_expired_suspensions");
+    if ((lifted as number) > 0) redirect("/home");
+    const { data: s } = await supabase.from("member_suspensions").select("reason, until").eq("user_id", user.id).maybeSingle();
+    const until = s?.until ? new Date(s.until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }) : null;
     return (
-      <div className="card mx-auto max-w-xl space-y-2">
-        <h1 className="text-xl font-bold">Your account is suspended</h1>
+      <div className="card mx-auto max-w-xl space-y-3">
+        <h1 className="text-xl font-bold">{s && !s.until ? "Your membership has been removed" : "Your access is paused"}</h1>
         <p className="text-stone-600">
-          A moderator has paused your access to RGCB ReConnect. Nothing has been deleted. If you think this is a mistake,
-          please contact the alumni moderators; they can restore your access.
+          {until ? <>A moderator has paused your access to RGCB ReConnect until <b>{until}</b>. It returns automatically after that.</>
+            : s ? "A moderator has removed your membership of RGCB ReConnect."
+            : "A moderator has paused your access to RGCB ReConnect."}
+        </p>
+        {s?.reason && <p className="rounded-md bg-stone-50 p-3 text-sm"><span className="text-stone-500">Reason:</span> {s.reason}</p>}
+        <p className="text-sm text-stone-500">
+          This is private: other members have not been told. Nothing you posted has been deleted; it is hidden until you are back.
+          If you think this is a mistake, please contact the alumni moderators.
         </p>
       </div>
     );
   }
-
   const scientists = await loadScientists(supabase);
 
   return (

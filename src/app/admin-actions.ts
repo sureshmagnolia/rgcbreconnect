@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { PROGRAMS } from "@/lib/constants";
+import { emailConfigured, sendEmail } from "@/lib/email";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -18,14 +19,47 @@ function back(tab: string, error?: { code?: string; message: string } | null, ok
   redirect(`/admin?tab=${tab}${ok ? `&ok=${encodeURIComponent(ok)}` : ""}`);
 }
 
-export async function adminSetStatus(f: FormData) {
+/** Private email to the member only (best effort; nobody else is told). */
+async function tellMember(supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"], pid: string, subject: string, text: string) {
+  if (!emailConfigured()) return;
+  const { data } = await supabase.from("profile_contacts").select("email").eq("profile_id", pid).maybeSingle();
+  if (data?.email) await sendEmail({ to: data.email, subject, text }).catch(() => undefined);
+}
+
+const fmtDate = (d: Date) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(d);
+
+/** Suspend for a period, or remove permanently. Discreet: only the member is told, privately. */
+export async function adminSuspend(f: FormData) {
   const { supabase } = await requireAdmin();
-  const pid = String(f.get("pid")), status = String(f.get("status"));
-  if (!UUID.test(pid) || !["verified", "suspended"].includes(status)) back("members", { message: "Bad request" });
-  const { error } = await supabase.rpc("admin_set_member_status", {
-    pid, new_status: status, reason: String(f.get("reason") ?? "").slice(0, 300) || null,
-  });
-  back("members", error, status === "suspended" ? "Member suspended." : "Member reinstated.");
+  const pid = String(f.get("pid")), period = String(f.get("period"));
+  const reason = String(f.get("reason") ?? "").trim().slice(0, 500);
+  const days = period === "permanent" ? null : Number(period);
+  if (!UUID.test(pid) || (days !== null && ![7, 30, 90, 180, 365].includes(days))) back("members", { message: "Bad request" });
+  if (reason.length < 3) back("members", { code: "P0001", message: "Give a reason. Only the member will see it." });
+  const { error } = await supabase.rpc("admin_suspend_member", { pid, reason, days });
+  if (!error) {
+    const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+    await tellMember(supabase, pid, days ? "Your access has been paused" : "Your membership has been removed",
+      (days
+        ? `Your access to RGCB ReConnect has been paused until ${fmtDate(new Date(Date.now() + days * 864e5))}.`
+        : "Your membership of RGCB ReConnect has been removed by the moderators.") +
+      `\n\nReason: ${reason}\n\nThis is private: other members have not been told. ` +
+      (days ? "Your access returns automatically when the period ends. " : "") +
+      `If you think this is a mistake, reply to this email or contact the moderators.\n${site}`);
+  }
+  back("members", error, days ? `Suspended for ${days} days. Only they have been told.` : "Removed. Only they have been told.");
+}
+
+export async function adminReinstate(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const pid = String(f.get("pid"));
+  if (!UUID.test(pid)) back("members", { message: "Bad request" });
+  const { error } = await supabase.rpc("admin_set_member_status", { pid, new_status: "verified", reason: "Reinstated" });
+  if (!error) {
+    await tellMember(supabase, pid, "Welcome back to RGCB ReConnect",
+      `Your access to RGCB ReConnect has been restored. Sign in any time:\n${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/home`);
+  }
+  back("members", error, "Reinstated. They have full access again.");
 }
 
 export async function adminSetProgram(f: FormData) {
