@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
+import { ConfirmProvider } from "@/components/confirm/ConfirmProvider";
 import { StaleVersionGuard } from "@/components/StaleVersionGuard";
 import { DISCLAIMER } from "@/lib/constants";
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="flex min-h-screen flex-col">
         <StaleVersionGuard />
+        <ConfirmProvider>
         <Nav />
         <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-4 sm:py-8">{children}</main>
         <footer className="border-t border-stone-200 bg-white pb-20 md:pb-0">
@@ -40,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <p className="mt-1">Member data is visible only to verified alumni. Contact details stay private unless you choose to share them.</p>
           </div>
         </footer>
+        </ConfirmProvider>
       </body>
     </html>
   );

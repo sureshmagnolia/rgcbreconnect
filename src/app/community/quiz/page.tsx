@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- quiz pictures are inline data URLs */
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import { requireVerified } from "@/lib/auth";
 import { Avatar } from "@/components/Avatar";
@@ -60,7 +61,8 @@ export default async function Quiz() {
               {!q.closed && q.my_choice ? " · ✓ Your answer is in" : ""}
             </p>
             {q.closed && q.explanation && <p className="rounded-md bg-stone-50 p-3 text-sm">💡 {q.explanation}</p>}
-            {isAdmin && <form action={adminDeleteQuiz}><input type="hidden" name="id" value={q.id} /><button className="text-xs text-stone-400 hover:text-red-600">Delete quiz</button></form>}
+            {isAdmin && <form action={adminDeleteQuiz}><input type="hidden" name="id" value={q.id} /><ConfirmButton className="text-xs text-stone-400 hover:text-red-600" tone="danger" icon="🗑️"
+              title="Delete this quiz?" message="The quiz and all members' answers (and leaderboard points from it) will be removed. This can't be undone." confirmLabel="Delete quiz">Delete quiz</ConfirmButton></form>}
           </article>
         ))}
 

@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { PROGRAMS } from "@/lib/constants";
@@ -111,7 +112,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <select id={`prog-${m.id}`} name="program" defaultValue={m.program} className="input w-auto max-w-48 py-1 text-xs" disabled={roleLocked}>
                     {Object.entries(PROGRAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
-                  <button className="btn-ghost py-1 text-xs" disabled={roleLocked}>Save</button>
+                  <ConfirmButton className="btn-ghost py-1 text-xs" disabled={roleLocked} icon="🎓"
+                    title={`Change ${m.full_name}'s position at RGCB?`} message="This changes what their profile shows (PhD, Postdoc, Faculty…). It does not change admin rights."
+                    confirmLabel="Change position">Save</ConfirmButton>
                 </form>
                 {locked ? (
                   <span className="text-xs text-stone-400" title="Remove admin rights first">Admin, so can&apos;t suspend</span>
@@ -128,7 +131,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     })()}
                     <form action={adminReinstate}>
                       <input type="hidden" name="pid" value={m.id} />
-                      <button className="btn-ghost bg-white py-1 text-xs text-brand-700">Reinstate</button>
+                      <ConfirmButton className="btn-ghost bg-white py-1 text-xs text-brand-700" icon="♻️"
+                        title={`Reinstate ${m.full_name}?`} message="They get full access again straight away, and everything they posted reappears. They'll get a private welcome-back email."
+                        confirmLabel="Reinstate">Reinstate</ConfirmButton>
                     </form>
                   </div>
                 ) : (
@@ -142,7 +147,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         <option value="permanent">Permanent removal</option>
                       </select>
                       <input name="reason" required minLength={3} maxLength={500} className="input w-48 py-1 text-xs" placeholder="Reason (only they will see it)" />
-                      <button className="btn-ghost py-1 text-xs text-red-700">Confirm</button>
+                      <ConfirmButton className="btn-ghost py-1 text-xs text-red-700" tone="danger" icon="⛔"
+                        title={`Suspend ${m.full_name}?`}
+                        message="They lose access straight away. Their profile and posts are hidden from members (not deleted), and only they are told, privately, with your reason. You can reinstate them at any time."
+                        confirmLabel="Suspend">Suspend</ConfirmButton>
                     </form>
                   </details>
                 )}
@@ -171,7 +179,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       : { data: [] };
     const candidates = ((found ?? []) as Row[]).filter((p) => p.user_id && !ids.includes(p.user_id));
 
-    const RoleButtons = ({ uid, role }: { uid: string; role?: string }) => (
+    const RoleButtons = ({ uid, role, name }: { uid: string; role?: string; name: string }) => (
       <div className="flex flex-wrap gap-1">
         {([["admin", "Make admin"], ["super_admin", "Make super admin"], ["remove", "Remove"]] as const)
           .filter(([v]) => (v === "remove" ? !!role : v !== role))
@@ -179,8 +187,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <form key={v} action={superSetAdminRole}>
               <input type="hidden" name="user_id" value={uid} />
               <input type="hidden" name="role" value={v} />
-              <button className={`btn-ghost py-1 text-xs${v === "remove" ? " text-red-700" : ""}`}
-                disabled={v === "remove" && role === "super_admin" && supers <= 1}>{label}</button>
+              <ConfirmButton className={`btn-ghost py-1 text-xs${v === "remove" ? " text-red-700" : ""}`}
+                disabled={v === "remove" && role === "super_admin" && supers <= 1}
+                tone={v === "remove" ? "danger" : "warning"} icon={v === "remove" ? "🚫" : "🛡️"}
+                title={v === "remove" ? `Remove ${name}'s admin rights?` : v === "super_admin" ? `Make ${name} a super admin?` : `Make ${name} an admin?`}
+                message={v === "remove"
+                  ? "They stay a member but can no longer moderate."
+                  : v === "super_admin"
+                    ? "Super admins can do everything admins can, and also add or remove other admins."
+                    : "Admins can approve and reject applications, handle reports, suspend members, and run polls and quizzes."}
+                confirmLabel={label}>{label}</ConfirmButton>
             </form>
           ))}
       </div>
@@ -202,7 +218,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   </span>
                   <p className="text-xs text-stone-500">Since {new Date(a.created_at).toLocaleDateString("en-IN")}</p>
                 </div>
-                {isSuperAdmin && <RoleButtons uid={a.user_id} role={a.role} />}
+                {isSuperAdmin && <RoleButtons uid={a.user_id} role={a.role} name={p?.full_name ?? "this admin"} />}
               </li>
             );
           })}
@@ -221,7 +237,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <li key={p.id} className="flex flex-wrap items-center gap-3 text-sm">
                   <Avatar src={p.avatar} name={p.full_name} size={30} />
                   <span className="flex-1">{p.full_name} <span className="text-xs text-stone-500">{p.batch_year ? `· Batch ${p.batch_year}` : ""}</span></span>
-                  <RoleButtons uid={p.user_id!} />
+                  <RoleButtons uid={p.user_id!} name={p.full_name} />
                 </li>
               ))}
             </ul>
@@ -270,7 +286,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 {item && (
                   <form action={r.post_id ? deletePost : deleteComment}>
                     <input type="hidden" name="id" value={item.id} />
-                    <button className="btn-ghost py-1 text-xs text-red-700">Delete {r.post_id ? "post" : "comment"}</button>
+                    <ConfirmButton className="btn-ghost py-1 text-xs text-red-700" tone="danger" icon="🗑️"
+                      title={`Delete this reported ${r.post_id ? "post" : "comment"}?`} message="It will be removed for everyone. This can't be undone."
+                      confirmLabel={`Delete ${r.post_id ? "post" : "comment"}`}>Delete {r.post_id ? "post" : "comment"}</ConfirmButton>
                   </form>
                 )}
                 {r.status === "open" && (
@@ -315,11 +333,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <span className="flex gap-2">
                 <form action={reviewGuideClaim}>
                   <input type="hidden" name="pid" value={c.profile_id} /><input type="hidden" name="decision" value="approve" />
-                  <button className="btn py-1 text-xs">Confirm</button>
+                  <ConfirmButton className="btn py-1 text-xs" icon="🧑‍🔬"
+                    title={`Confirm ${c.profiles?.full_name ?? "this member"} as guide of ${c.scientists?.full_name ?? c.new_name}?`}
+                    message="They will be able to approve applicants who name them as supervisor. They stay in their own PI's lab family."
+                    confirmLabel="Confirm guide">Confirm</ConfirmButton>
                 </form>
                 <form action={reviewGuideClaim}>
                   <input type="hidden" name="pid" value={c.profile_id} /><input type="hidden" name="decision" value="decline" />
-                  <button className="btn-ghost py-1 text-xs text-red-700">Decline</button>
+                  <ConfirmButton className="btn-ghost py-1 text-xs text-red-700" tone="warning"
+                    title="Decline this guide request?" message="They'll see it was not confirmed and can ask again." confirmLabel="Decline">Decline</ConfirmButton>
                 </form>
               </span>
             </li>
@@ -382,8 +404,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <form action={adminSaveScientist} className="grid items-center gap-2 sm:grid-cols-[2fr_1.3fr_1.5fr_1.3fr_auto_auto_auto]">
                 <input type="hidden" name="id" value={s.id} /><Hidden /><Fields s={s} />
                 <button className="btn-ghost py-1 text-xs">Save</button>
-                <button formAction={adminDeleteScientist} className="btn-ghost py-1 text-xs text-red-700"
-                  title={s.profile_id ? `Linked to ${facName.get(s.profile_id) ?? "a member"}` : undefined}>Remove</button>
+                <ConfirmButton action={adminDeleteScientist} className="btn-ghost py-1 text-xs text-red-700" tone="danger" icon="🗑️"
+                  tooltip={s.profile_id ? `Linked to ${facName.get(s.profile_id) ?? "a member"}` : undefined}
+                  title={`Remove ${s.full_name} from the scientist list?`}
+                  message={s.profile_id
+                    ? `This scientist is linked to ${facName.get(s.profile_id) ?? "a member"}'s account, who will no longer head this lab. Students who picked this name keep it as plain text.`
+                    : "Students who picked this name keep it as plain text on their profiles."}
+                  confirmLabel="Remove">Remove</ConfirmButton>
               </form>
             </li>
           ))}

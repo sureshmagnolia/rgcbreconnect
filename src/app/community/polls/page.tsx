@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import { requireVerified } from "@/lib/auth";
 import { Avatar } from "@/components/Avatar";
@@ -46,7 +47,9 @@ export default async function Polls() {
       {!notSetUp && isAdmin && (
         <details className="card" open={polls.length === 0}>
           <summary className="cursor-pointer font-semibold">➕ Create a new poll (moderators)</summary>
-          <ActionForm action={adminCreatePoll} submit="Publish poll" className="mt-3 space-y-3">
+          <ActionForm action={adminCreatePoll} submit="Publish poll" className="mt-3 space-y-3"
+            confirm={{ title: "Publish this poll?", icon: "🗳️", confirmLabel: "Publish",
+              message: "All members will be notified straight away. You can close or delete it later." }}>
             <div><label className="label" htmlFor="question">Question or statement</label>
               <textarea id="question" name="question" required rows={2} maxLength={300} className="input"
                 placeholder="We should hold the 2027 alumni reunion at RGCB in December." /></div>
@@ -118,7 +121,8 @@ export default async function Polls() {
                 {p.my_choice && (
                   <form action={withdrawPollVote} className="mt-2">
                     <input type="hidden" name="poll_id" value={p.id} />
-                    <button className="text-xs text-stone-500 underline hover:text-red-600">Withdraw my vote</button>
+                    <ConfirmButton className="text-xs text-stone-500 underline hover:text-red-600" tone="warning" icon="🗳️"
+                      title="Withdraw your vote?" message="Your vote will be removed from the count. You can vote again while the poll is open." confirmLabel="Withdraw vote">Withdraw my vote</ConfirmButton>
                   </form>
                 )}
               </div>
@@ -128,10 +132,12 @@ export default async function Polls() {
               <div className="flex gap-4 border-t border-stone-100 pt-2 text-xs">
                 {!p.closed && (
                   <form action={adminClosePoll}><input type="hidden" name="id" value={p.id} />
-                    <button className="text-stone-500 hover:text-brand-700">Close voting now</button></form>
+                    <ConfirmButton className="text-stone-500 hover:text-brand-700" tone="warning" icon="⏹️"
+                      title="Close voting now?" message="No one will be able to vote or change their vote after this. Results stay visible." confirmLabel="Close voting">Close voting now</ConfirmButton></form>
                 )}
                 <form action={adminDeletePoll}><input type="hidden" name="id" value={p.id} />
-                  <button className="text-stone-400 hover:text-red-600">Delete poll and its votes</button></form>
+                  <ConfirmButton className="text-stone-400 hover:text-red-600" tone="danger" icon="🗑️"
+                    title="Delete this poll?" message="The poll and every vote, open and secret, will be permanently deleted." confirmLabel="Delete poll">Delete poll and its votes</ConfirmButton></form>
               </div>
             )}
           </article>
@@ -146,8 +152,10 @@ export default async function Polls() {
             is affected. Download the results first if you want to keep them: <a href="/api/polls/export" className="underline">results as CSV</a>{" "}
             (counts, plus open votes only; secret votes are never exported).
           </p>
-          <ActionForm action={superClearPolls} submit="Clear all poll data" busyLabel="Clearing…" className="mt-3 space-y-3">
-            <input name="confirm" required className="input max-w-48" placeholder="Type CLEAR" autoComplete="off" />
+          <ActionForm action={superClearPolls} submit="Clear all poll data…" busyLabel="Clearing…" className="mt-3 space-y-3" danger
+            confirm={{ title: "Clear ALL poll data?", tone: "danger", icon: "🧹", requireText: "CLEAR", confirmLabel: "Clear everything",
+              message: "Every poll, every vote (open and secret) and every poll notification will be permanently deleted. Download the CSV first if you want to keep the results." }}>
+            {null}
           </ActionForm>
         </details>
       )}

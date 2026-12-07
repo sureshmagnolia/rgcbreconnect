@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ActionForm } from "@/components/ActionForm";
@@ -28,7 +29,8 @@ export async function GuideSection({ supabase, profile, scientists }: { supabase
       ) : claim?.status === "pending" ? (
         <div className="space-y-2 text-sm">
           <p>⏳ Waiting for a moderator to confirm you as the guide of <b>{claimName}</b>.</p>
-          <form action={withdrawGuideClaim}><button className="text-xs text-stone-500 underline">Withdraw request</button></form>
+          <form action={withdrawGuideClaim}><ConfirmButton className="text-xs text-stone-500 underline" tone="warning"
+            title="Withdraw your guide request?" message="The moderators will no longer see it. You can ask again later." confirmLabel="Withdraw">Withdraw request</ConfirmButton></form>
         </div>
       ) : (
         <>

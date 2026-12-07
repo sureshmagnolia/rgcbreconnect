@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- inline data-URL thumbnails */
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { POST_TAGS } from "@/lib/constants";
@@ -37,7 +38,9 @@ export function PostCard({ post, me, isAdmin, allComments = false }:
         {canDelete && (
           <form action={deletePost}>
             <input type="hidden" name="id" value={post.id} />
-            <button className="text-xs text-stone-400 hover:text-red-600" title="Delete post">Delete</button>
+            <ConfirmButton className="text-xs text-stone-400 hover:text-red-600" tooltip="Delete post" tone="danger" icon="🗑️"
+              title="Delete this post?" message="The post, its photos, reactions and comments will be removed for everyone. This can't be undone."
+              confirmLabel="Delete post">Delete</ConfirmButton>
           </form>
         )}
         {post.author_id !== me && <ReportButton target="post" id={post.id} />}
@@ -75,7 +78,8 @@ export function PostCard({ post, me, isAdmin, allComments = false }:
                 {(c.author_id === me || post.author_id === me || isAdmin) && (
                   <form action={deleteComment} className="inline">
                     <input type="hidden" name="id" value={c.id} />
-                    <button className="ml-2 text-xs text-stone-400 hover:text-red-600">delete</button>
+                    <ConfirmButton className="ml-2 text-xs text-stone-400 hover:text-red-600" tone="danger" icon="🗑️"
+                      title="Delete this comment?" message="It will be removed for everyone. This can't be undone." confirmLabel="Delete comment">delete</ConfirmButton>
                   </form>
                 )}
                 {c.author_id !== me && <ReportButton target="comment" id={c.id} />}

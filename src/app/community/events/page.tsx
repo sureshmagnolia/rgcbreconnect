@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import { requireVerified } from "@/lib/auth";
 import { EVENT_KINDS } from "@/lib/constants";
@@ -80,7 +81,8 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
                 {host && <p className="text-xs text-stone-500">Hosted by <Link href={`/members/${host.id}`} className="hover:text-brand-700">{host.full_name}</Link></p>}
               </div>
               {(e.author_id === user.id || isAdmin) && (
-                <form action={deleteEvent}><input type="hidden" name="id" value={e.id} /><button className="text-xs text-stone-400 hover:text-red-600">Delete</button></form>
+                <form action={deleteEvent}><input type="hidden" name="id" value={e.id} /><ConfirmButton className="text-xs text-stone-400 hover:text-red-600" tone="danger" icon="🗑️"
+                  title="Delete this event?" message="The event and everyone's RSVPs will be removed. This can't be undone." confirmLabel="Delete event">Delete</ConfirmButton></form>
               )}
             </div>
             {e.description && <p className="whitespace-pre-line text-sm text-stone-800">{e.description}</p>}

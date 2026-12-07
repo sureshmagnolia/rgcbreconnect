@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import { requireVerified } from "@/lib/auth";
 import { todayIST } from "@/lib/constants";
@@ -61,7 +62,8 @@ export default async function Town() {
                 {t.note && <p className="mt-1 text-stone-700">{t.note}</p>}
               </div>
               {(t.author_id === user.id || isAdmin) && (
-                <form action={deleteTrip}><input type="hidden" name="id" value={t.id} /><button className="text-xs text-stone-400 hover:text-red-600">Delete</button></form>
+                <form action={deleteTrip}><input type="hidden" name="id" value={t.id} /><ConfirmButton className="text-xs text-stone-400 hover:text-red-600" tone="danger" icon="🗑️"
+                  title="Delete this trip?" message="It will no longer be shown to alumni in that city." confirmLabel="Delete trip">Delete</ConfirmButton></form>
               )}
             </article>
           );

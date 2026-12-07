@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import { requireVerified } from "@/lib/auth";
 import { OPPORTUNITY_TYPES } from "@/lib/constants";
@@ -81,7 +82,8 @@ export default async function Opportunities({ searchParams }: { searchParams: Pr
                   {(o.author_id === user.id || isAdmin) && (
                     <form action={closeOpportunity} className="ml-auto">
                       <input type="hidden" name="id" value={o.id} />
-                      <button className="text-stone-500 hover:text-red-600">Mark filled / close</button>
+                      <ConfirmButton className="text-stone-500 hover:text-red-600" tone="warning" icon="📪"
+                        title="Close this opportunity?" message="It will be marked as filled and taken off the open list." confirmLabel="Close it">Mark filled / close</ConfirmButton>
                     </form>
                   )}
                 </div>

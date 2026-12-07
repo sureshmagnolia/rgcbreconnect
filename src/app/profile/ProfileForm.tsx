@@ -7,6 +7,7 @@ import { PiPicker } from "@/components/PiPicker";
 import { CountryPicker } from "@/components/CountryPicker";
 import { useState } from "react";
 import { AvatarInput } from "@/components/AvatarInput";
+import { EditLockBar, useEditLock } from "@/components/confirm/EditLock";
 
 function Field({ name, label, d, type = "text", span, placeholder }:
   { name: string; label: string; d?: string | number | null; type?: string; span?: boolean; placeholder?: string }) {
@@ -26,8 +27,12 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists, contact
   { p: Profile; scientists: Scientist[]; contact: Contact; email: string | null; showEmail: boolean; birthday: { day: number | null; month: number | null; visible: boolean } }) {
   const [state, action, busy] = useActionState(updateProfile, {});
   const [sameWa, setSameWa] = useState(!contact.whatsapp || contact.whatsapp === contact.phone);
+  const lock = useEditLock(state);
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} onInput={lock.touch} onChange={lock.touch} className="space-y-6">
+      <EditLockBar lock={lock} busy={busy} label="profile" state={state} />
+      {/* key: Cancel remounts the fields with their saved values. disabled: read-only until Edit. */}
+      <fieldset key={lock.version} disabled={lock.locked} className="space-y-6 disabled:[&_.card]:bg-stone-50/60">
       <section className="card">
         <h2 className="mb-3 font-semibold">Photo</h2>
         <AvatarInput name="avatar" initial={p.avatar} personName={p.full_name} />
@@ -145,11 +150,8 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists, contact
         </label>
       </section>
 
-      <div className="flex items-center gap-4">
-        <button className="btn" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
-        {state.ok && <span className="text-sm text-brand-700">{state.ok}</span>}
-        {state.error && <span className="text-sm text-red-600">{state.error}</span>}
-      </div>
+      </fieldset>
+      <EditLockBar lock={lock} busy={busy} label="profile" compact />
     </form>
   );
 }

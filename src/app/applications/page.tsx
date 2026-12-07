@@ -4,6 +4,7 @@ import { requireVerified } from "@/lib/auth";
 import { ENDORSEMENTS_NEEDED, PROGRAMS } from "@/lib/constants";
 import { approveRequest, endorse, endorseAsSupervisor, reapproveRequest, rejectRequest } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import type { PendingApplication } from "@/lib/types";
 
 export const metadata = { title: "Applications" };
@@ -91,16 +92,20 @@ export default async function ApplicationsPage() {
                   {isFaculty && a.program !== "faculty" && (!a.supervisor_id || a.names_me_as_supervisor) && (
                     <form action={endorseAsSupervisor}>
                       <input type="hidden" name="id" value={a.id} />
-                      <button className="btn w-full bg-amber-600 hover:bg-amber-700">
+                      <ConfirmButton className="btn w-full bg-amber-600 hover:bg-amber-700" icon="🎓"
+                        title={`Approve ${a.full_name} as your student?`}
+                        message="They become a verified member straight away, and you are recorded as their supervisor."
+                        confirmLabel="Approve my student">
                         {a.names_me_as_supervisor ? "Confirm my student: approve" : "This is my student: approve"}
-                      </button>
+                      </ConfirmButton>
                     </form>
                   )}
                   <form action={endorse}>
                     <input type="hidden" name="id" value={a.id} />
                     {a.endorsed_by_me ? (
                       <><input type="hidden" name="withdraw" value="1" />
-                      <button className="btn-ghost w-full">✓ You vouched · withdraw</button></>
+                      <ConfirmButton className="btn-ghost w-full" tone="warning"
+                        title={`Withdraw your endorsement of ${a.full_name}?`} message="You can endorse them again later." confirmLabel="Withdraw">✓ You vouched · withdraw</ConfirmButton></>
                     ) : (
                       <button className="btn w-full">I know them: endorse</button>
                     )}
@@ -110,15 +115,21 @@ export default async function ApplicationsPage() {
                       <form action={approveRequest} className="space-y-2">
                         <input type="hidden" name="id" value={a.id} />
                         <input name="note" className="input" placeholder="Moderator note (optional)" />
-                        <button className="btn w-full">✓ Approve now</button>
+                        <ConfirmButton className="btn w-full" icon="✅"
+                          title={`Approve ${a.full_name}?`}
+                          message="They become a verified member straight away and get a welcome email."
+                          confirmLabel="Approve">✓ Approve now</ConfirmButton>
                       </form>
                       <details className="text-sm">
                         <summary className="cursor-pointer text-center text-red-700">Reject…</summary>
                         <form action={rejectRequest} className="mt-2 space-y-2">
                           <input type="hidden" name="id" value={a.id} />
                           <input type="hidden" name="confirm" value="reject" />
-                          <input name="note" className="input" placeholder="Reason (optional)" />
-                          <button className="btn-ghost w-full text-red-700">Yes, reject {a.full_name.split(" ")[0]}</button>
+                          <input name="note" className="input" placeholder="Reason (optional, shown to them)" />
+                          <ConfirmButton className="btn-ghost w-full text-red-700" tone="danger" icon="❌"
+                            title={`Reject ${a.full_name}'s application?`}
+                            message="They'll see it was not approved (with your reason, if you gave one) and can apply again. If it was a mistake, you can approve them later from Recently decided."
+                            confirmLabel="Reject">Reject {a.full_name.split(" ")[0]}</ConfirmButton>
                         </form>
                       </details>
                     </div>
@@ -153,7 +164,9 @@ export default async function ApplicationsPage() {
                   {r.status === "rejected" && !m && (
                     <form action={reapproveRequest} className="w-full text-right">
                       <input type="hidden" name="id" value={r.id} />
-                      <button className="text-xs font-medium text-brand-700 underline">Rejected by mistake? Approve now</button>
+                      <ConfirmButton className="text-xs font-medium text-brand-700 underline" icon="♻️"
+                        title={`Approve ${r.full_name} after all?`} message="Their rejection is undone: they become a verified member and get a welcome email."
+                        confirmLabel="Approve">Rejected by mistake? Approve now</ConfirmButton>
                     </form>
                   )}
                 </li>

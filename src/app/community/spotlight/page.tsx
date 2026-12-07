@@ -1,3 +1,4 @@
+import { ConfirmButton } from "@/components/confirm/ConfirmButton";
 import Link from "next/link";
 import { requireVerified } from "@/lib/auth";
 import { Avatar } from "@/components/Avatar";
@@ -44,7 +45,8 @@ export default async function Spotlight({ searchParams }: { searchParams: Promis
             )}
             <h2 className="text-xl font-bold">{s.title}</h2>
             <p className="whitespace-pre-line text-stone-800">{s.body}</p>
-            {isAdmin && <form action={adminDeleteSpotlight}><input type="hidden" name="id" value={s.id} /><button className="text-xs text-stone-400 hover:text-red-600">Delete</button></form>}
+            {isAdmin && <form action={adminDeleteSpotlight}><input type="hidden" name="id" value={s.id} /><ConfirmButton className="text-xs text-stone-400 hover:text-red-600" tone="danger" icon="🗑️"
+              title="Delete this spotlight story?" message="The story will be removed from Alumnus of the month. This can't be undone." confirmLabel="Delete story">Delete</ConfirmButton></form>}
           </article>
         );
       })}
