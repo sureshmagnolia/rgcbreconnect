@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { timeAgo } from "@/lib/feed";
 import { requireVerified } from "@/lib/auth";
 import { ENDORSEMENTS_NEEDED, PROGRAMS } from "@/lib/constants";
 import { endorse, endorseAsSupervisor, reviewRequest } from "@/app/actions";
@@ -19,9 +21,18 @@ export default async function ApplicationsPage() {
   apps.sort((a, b) => rank(a) - rank(b));
 
   const { data: recent } = isAdmin
-    ? await supabase.from("join_requests").select("id, full_name, status, reviewer_note, reviewed_at")
-        .neq("status", "pending").order("reviewed_at", { ascending: false }).limit(10)
+    ? await supabase.from("join_requests").select("id, user_id, full_name, status, reviewer_note, reviewed_at, profile_id")
+        .neq("status", "pending").order("reviewed_at", { ascending: false, nullsFirst: false }).limit(15)
     : { data: null };
+  // Where someone has several applications (e.g. an old rejected one, then an approved one), show only the latest,
+  // and say whether they are a member now, so an old rejection is never mistaken for the current state.
+  const seen = new Set<string>();
+  const latest = (recent ?? []).filter((r) => (seen.has(r.user_id) ? false : (seen.add(r.user_id), true))).slice(0, 10);
+  const memberIds = latest.map((r) => r.user_id);
+  const { data: members } = memberIds.length
+    ? await supabase.from("profiles").select("id, user_id, status").in("user_id", memberIds)
+    : { data: [] };
+  const memberOf = new Map((members ?? []).map((m) => [m.user_id, m]));
 
   return (
     <div className="space-y-6">
@@ -110,20 +121,31 @@ export default async function ApplicationsPage() {
         </ul>
       )}
 
-      {recent && recent.length > 0 && (
+      {latest.length > 0 && (
         <section>
           <h2 className="mb-2 font-semibold">Recently decided</h2>
           <ul className="card divide-y divide-stone-100 p-0 text-sm">
-            {recent.map((r) => (
-              <li key={r.id} className="flex justify-between gap-4 px-4 py-2">
-                <span>{r.full_name}</span>
-                <span className="text-right text-stone-500">
-                  <span className={r.status === "approved" ? "text-brand-700" : "text-red-600"}>{r.status}</span>
-                  {r.reviewer_note ? ` · ${r.reviewer_note}` : ""}
-                </span>
-              </li>
-            ))}
+            {latest.map((r) => {
+              const m = memberOf.get(r.user_id);
+              return (
+                <li key={r.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4 py-2">
+                  <span>
+                    {m ? <Link href={`/members/${m.id}`} className="font-medium hover:text-brand-700">{r.full_name}</Link> : <span className="font-medium">{r.full_name}</span>}
+                    {m?.status === "verified" && <span className="chip-brand ml-2">Member now</span>}
+                    {m?.status === "suspended" && <span className="chip ml-2 bg-red-100 text-red-700">Suspended</span>}
+                  </span>
+                  <span className="text-right text-stone-500">
+                    <span className={r.status === "approved" ? "font-medium text-brand-700" : "font-medium text-red-600"}>
+                      {r.status === "approved" ? "✅ Approved" : "❌ Not approved"}
+                    </span>
+                    {r.reviewer_note ? ` · ${r.reviewer_note}` : ""}
+                    {r.reviewed_at ? ` · ${timeAgo(r.reviewed_at)}` : ""}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
+          <p className="mt-1 text-xs text-stone-500">Latest decision per person. Full history: Admin → Audit log.</p>
         </section>
       )}
       {isAdmin && (
