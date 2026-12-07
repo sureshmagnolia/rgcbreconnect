@@ -88,3 +88,17 @@ export async function adminImportScientists(f: FormData) {
   const { data, error } = await supabase.rpc("admin_import_scientists", { lines });
   back("scientists", error, `${data ?? 0} entries added or updated.`);
 }
+
+// ─── Setup check: send the admin a test email through whichever route is configured ───
+export async function adminTestEmail() {
+  const { user } = await requireAdmin();
+  const { sendEmail, emailConfigured } = await import("@/lib/email");
+  if (!emailConfigured()) back("setup", { code: "P0001", message: "No email route is set up yet (Apps Script or Resend)." });
+  if (!user.email) back("setup", { code: "P0001", message: "Your account has no email address." });
+  const ok = await sendEmail({
+    to: user.email!, subject: "Test email",
+    text: "This is a test from RGCB ReConnect's Setup check. If you can read this, email is working. 🎉",
+  });
+  if (!ok) back("setup", { code: "P0001", message: "The test email could not be sent. Check the Apps Script status above and Vercel → Logs for \"[mail via script]\"." });
+  back("setup", null, `Test email sent to ${user.email}. Check your inbox (and spam folder).`);
+}

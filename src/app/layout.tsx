@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
+import { StaleVersionGuard } from "@/components/StaleVersionGuard";
 import { DISCLAIMER } from "@/lib/constants";
 
 // Link previews (WhatsApp, LinkedIn, Slack…) need absolute image URLs, so give Next.js the site's address.
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col">
+        <StaleVersionGuard />
         <Nav />
         <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-4 sm:py-8">{children}</main>
         <footer className="border-t border-stone-200 bg-white pb-20 md:pb-0">

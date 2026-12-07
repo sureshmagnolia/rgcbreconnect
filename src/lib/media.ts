@@ -47,6 +47,13 @@ export async function deleteFromDrive(driveId: string) {
   await call("delete", { id: driveId }).catch((e) => console.error("[media delete]", driveId, e.message));
 }
 
+export type ScriptCheck = { ok: boolean; version?: number; folder?: string; folderError?: string; mailQuota?: number;
+  mailError?: string; mailLimit?: number; mailSentToday?: number };
+/** Admin setup check: signature, Drive folder access and Gmail quota, without changing anything. */
+export async function checkScript(): Promise<ScriptCheck> {
+  return call<ScriptCheck>("check");
+}
+
 /** Essential email through the same script (sent from the script owner's Gmail). Returns false if not sent. */
 export async function sendViaScript(to: string, subject: string, body: string, replyTo?: string | null): Promise<boolean> {
   if (!mediaConfigured()) return false;

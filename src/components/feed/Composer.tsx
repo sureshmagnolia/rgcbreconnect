@@ -88,14 +88,14 @@ export function Composer({ about, kind = "general", placeholder, showTags = true
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" className="text-sm text-stone-600 hover:text-brand-700 disabled:opacity-40"
           disabled={files.length >= 6} onClick={() => pickRef.current?.click()}>
           📷 Photo / PDF
         </button>
         <input ref={pickRef} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={onPick} />
         <div className="flex items-center gap-3">
-          {(err || state.error) && <span className="text-xs text-red-600">{err || state.error}</span>}
+          {(err || state.error) && <span className="max-w-md text-xs text-red-600">{err || state.error}</span>}
           <button className="btn py-1.5" disabled={busy || uploading > 0}>
             {busy ? "Posting…" : kind === "wish" ? "Send wishes 🎂" : "Post"}
           </button>

@@ -2,16 +2,19 @@ import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/auth";
 import { createAdminClient, hasServiceKey } from "@/lib/supabase/admin";
 import { isSmallImage } from "@/lib/image";
+import { mediaHint } from "@/lib/setup-hints";
 import { MAX_MEDIA_BYTES, mediaConfigured, sniffMime, uploadToDrive } from "@/lib/media";
 
 export const runtime = "nodejs";
 const DAILY_UPLOADS = 30;
 
 export async function POST(request: Request) {
-  const { supabase, user, isVerified } = await getViewer();
+  const { supabase, user, isVerified, isAdmin } = await getViewer();
   if (!user || !isVerified) return NextResponse.json({ error: "Members only." }, { status: 403 });
   if (!mediaConfigured() || !hasServiceKey())
-    return NextResponse.json({ error: "Photo uploads aren't set up yet." }, { status: 503 });
+    return NextResponse.json({ error: isAdmin
+      ? `Uploads aren't set up: ${!mediaConfigured() ? "MEDIA_SCRIPT_URL / MEDIA_SCRIPT_SECRET (32+ characters) missing in Vercel" : "Supabase secret key missing in Vercel"}. See Admin → Setup check.`
+      : "Photo uploads aren't set up yet." }, { status: 503 });
 
   const since = new Date(Date.now() - 864e5).toISOString();
   const { count } = await supabase.from("media_files").select("id", { count: "exact", head: true })
@@ -41,7 +44,9 @@ export async function POST(request: Request) {
     if (error) throw error;
     return NextResponse.json({ id: data.id, thumb, mime, name });
   } catch (e) {
-    console.error("[media upload]", (e as Error).message);
-    return NextResponse.json({ error: "Upload failed. Please try again." }, { status: 502 });
+    const raw = (e as { message?: string }).message ?? String(e);
+    console.error("[media upload]", raw);
+    // Admins see the real reason and how to fix it; members get a friendly message.
+    return NextResponse.json({ error: isAdmin ? `Upload failed: ${raw}. Fix: ${mediaHint(raw)}` : "Upload failed. Please try again." }, { status: 502 });
   }
 }

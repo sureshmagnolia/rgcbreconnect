@@ -7,6 +7,7 @@ import {
   adminDeleteScientist, adminImportScientists, adminSaveScientist, adminSetProgram, adminSetStatus, superSetAdminRole,
 } from "@/app/admin-actions";
 import { adminResolveReport } from "@/app/community-actions";
+import { SetupCheck } from "./SetupCheck";
 import { deleteComment, deletePost } from "@/app/social-actions";
 import type { FacultyEntry } from "@/lib/types";
 import type { Profile } from "@/lib/types";
@@ -28,7 +29,7 @@ const ACTION_LABEL: Record<string, string> = {
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const tab = ["members", "reports", "scientists", "admins", "audit"].includes(sp.tab ?? "") ? sp.tab! : "members";
+  const tab = ["members", "reports", "scientists", "admins", "audit", "setup"].includes(sp.tab ?? "") ? sp.tab! : "members";
   const { supabase, user, isSuperAdmin } = await requireAdmin();
   const { data: adminRows } = await supabase.from("admins").select("user_id, role, created_at");
   const adminRole = new Map((adminRows ?? []).map((a) => [a.user_id, a.role as string]));
@@ -44,7 +45,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
         <nav className="-mx-1 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-stone-100 p-1 text-sm whitespace-nowrap">
-          {[["members", "Members"], ["reports", "Reports"], ["scientists", "Scientists"], ["admins", "Admins"], ["audit", "Audit log"]].map(([k, l]) => (
+          {[["members", "Members"], ["reports", "Reports"], ["scientists", "Scientists"], ["admins", "Admins"], ["audit", "Audit log"], ["setup", "Setup check"]].map(([k, l]) => (
             <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
           ))}
           <Link href="/applications" className="rounded-md px-3 py-1.5 text-stone-600">Applications →</Link>
@@ -58,6 +59,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {tab === "scientists" && <Scientists sp={sp} />}
       {tab === "admins" && <Admins sp={sp} adminRows={adminRows ?? []} isSuperAdmin={isSuperAdmin} me={user.id} />}
       {tab === "audit" && <Audit />}
+      {tab === "setup" && <SetupCheck supabase={supabase} />}
     </div>
   );
 

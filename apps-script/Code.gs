@@ -33,6 +33,7 @@ function doPost(e) {
     verify_(req);
     switch (req.action) {
       case 'ping':   return json_({ ok: true });
+      case 'check':  return json_(check_());
       case 'upload': return json_(upload_(req));
       case 'get':    return json_(get_(req));
       case 'delete': return json_(remove_(req));
@@ -57,6 +58,17 @@ function verify_(req) {
   var cache = CacheService.getScriptCache();
   if (cache.get('sig:' + expected)) throw new Error('replayed');
   cache.put('sig:' + expected, '1', 600);
+}
+
+/** Setup check for the admin page: can we open the folder, and how much email quota is left today? */
+function check_() {
+  var out = { ok: true, version: 2 };
+  try { out.folder = folder_().getName(); } catch (e) { out.ok = false; out.folderError = String(e.message || e); }
+  try { out.mailQuota = MailApp.getRemainingDailyQuota(); } catch (e) { out.mailError = String(e.message || e); }
+  var props = PropertiesService.getScriptProperties();
+  out.mailLimit = Number(props.getProperty('MAIL_DAILY_LIMIT')) || 80;
+  out.mailSentToday = Number(props.getProperty('mail:' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd'))) || 0;
+  return out;
 }
 
 function folder_() {
