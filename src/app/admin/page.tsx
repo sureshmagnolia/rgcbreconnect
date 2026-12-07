@@ -123,7 +123,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <p className="text-xs text-stone-500">
           &ldquo;At RGCB&rdquo; corrects a member&apos;s position (PhD, Postdoc, Faculty…) if they chose the wrong one when joining.
           Admin and super admin rights are managed separately on the <Link href="/admin?tab=admins" className="underline">Admins tab</Link>.
-          Suspended members lose access immediately. Their posts stay up until you remove them.
+          Suspend blocks a member from everything members-only (they canSuspended members lose access immediately. Their posts stay up until you remove them.apos;t re-apply to get around it); Reinstate restores access. The reason is private: it goes in the Audit log, not to the member. Their posts stay up until you remove them.
         </p>
       </section>
     );

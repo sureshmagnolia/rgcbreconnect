@@ -12,6 +12,17 @@ export default async function JoinPage() {
   const adminSetup = isAdmin && profile?.status !== "verified";
   if (isVerified && !adminSetup) redirect("/home");
   if (pending?.status === "pending" && !adminSetup) redirect("/pending");
+  if (profile?.status === "suspended" && !isAdmin) {
+    return (
+      <div className="card mx-auto max-w-xl space-y-2">
+        <h1 className="text-xl font-bold">Your account is suspended</h1>
+        <p className="text-stone-600">
+          A moderator has paused your access to RGCB ReConnect. Nothing has been deleted. If you think this is a mistake,
+          please contact the alumni moderators; they can restore your access.
+        </p>
+      </div>
+    );
+  }
 
   const scientists = await loadScientists(supabase);
 

@@ -44,6 +44,7 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
   const { supabase, user, profile, isAdmin, pending } = await getViewer();
   if (!user) redirect("/login");
   if (profile?.status === "verified") redirect("/home");
+  if (profile?.status === "suspended" && !isAdmin) return { error: "This account is suspended. Please contact the moderators." };
 
   const program = String(f.get("program"));
   if (!(program in PROGRAMS)) return { error: "Choose your role at RGCB." };
