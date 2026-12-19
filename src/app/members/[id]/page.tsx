@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireVerified } from "@/lib/auth";
-import { BADGES, PROGRAMS, whatsappLink } from "@/lib/constants";
+import { BADGES, HELP_WITH, roleLabel, whatsappLink, withTitle } from "@/lib/constants";
+import { journey, loadStints } from "@/lib/journey";
+import { loadUnits } from "@/lib/units";
+import { Journey } from "@/components/Journey";
 import type { Profile } from "@/lib/types";
 import { ContactForm } from "./ContactForm";
 import { Avatar } from "@/components/Avatar";
@@ -21,7 +24,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     supabase.rpc("upcoming_birthdays", { today: todayIST(), days: 0 }),
   ]);
   const birthdayToday = ((bdays ?? []) as { profile_id: string }[]).some((b) => b.profile_id === id);
-  const [{ data: email }, { data: phones }, { data: badges }, { data: labmates }, { data: headsLab }] = await Promise.all([
+  const [{ data: email }, { data: phones }, { data: badges }, { data: labmates }, { data: headsLab }, stints, units] = await Promise.all([
     supabase.rpc("visible_email", { pid: p.id }),
     supabase.rpc("visible_phones", { pid: p.id }),
     supabase.rpc("member_badges", { pid: p.id }),
@@ -32,7 +35,10 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           .eq("status", "verified").neq("id", p.id).order("batch_year").limit(24)
       : Promise.resolve({ data: [] }),
     supabase.from("scientists").select("id, full_name").eq("profile_id", p.id).maybeSingle(),
+    loadStints(supabase, p.id),
+    loadUnits(supabase),
   ]);
+  const steps = journey(p, stints, units, headsLab);
   const phone = ((phones ?? []) as { phone: string | null; whatsapp: string | null }[])[0];
   const lab = (labmates ?? []) as Pick<Profile, "id" | "full_name" | "program" | "batch_year" | "status">[];
   const isMe = me?.id === p.id;
@@ -44,12 +50,12 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           <Avatar src={p.avatar} name={p.full_name} size={96} />
           <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold">{p.full_name}</h1>
+            <h1 className="text-2xl font-bold">{withTitle(p.full_name, p.title)}</h1>
             {p.status === "unclaimed" && <span className="chip">Roster record · not yet joined</span>}
             {birthdayToday && <span className="chip bg-pink-100 text-pink-700">🎂 Birthday today!</span>}
           </div>
           <p className="text-stone-600">
-            {PROGRAMS[p.program]}{p.batch_year ? ` · ${p.batch_year}${p.end_year ? `–${p.end_year}` : ""}` : ""}
+            {roleLabel(p.program, p.end_year)}{p.batch_year ? ` · ${p.batch_year}${p.end_year ? `–${p.end_year}` : ""}` : ""}
             {p.division ? ` · ${p.division}` : ""}
           </p>
           {(p.current_position || p.current_org) && (
@@ -63,6 +69,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           {p.can_refer && <span className="chip-brand">Can give internal referrals</span>}
           {p.mentor_applications && <span className="chip-brand">Open to reviewing SOPs / fellowship applications</span>}
           {p.mentor_relocation.length > 0 && <span className="chip-brand">Can advise on moving to {p.mentor_relocation.join(", ")}</span>}
+          {(p.help_with ?? []).length > 0 && <span className="chip-brand">Happy to help with: {(p.help_with ?? []).map((k) => HELP_WITH[k]).filter(Boolean).join(", ")}</span>}
         </div>
 
         {((badges ?? []) as string[]).length > 0 && (
@@ -73,13 +80,11 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-        {headsLab && (
-          <p><span className="text-sm text-stone-500">Guide / PI at RGCB:</span>{" "}
-            <Link href={`/labs/${headsLab.id}`} className="text-brand-700 hover:underline">heads the {headsLab.full_name} lab →</Link></p>
-        )}
-        {p.pi_name && p.scientist_id !== headsLab?.id && (
-          <p><span className="text-sm text-stone-500">{headsLab ? "Trained at RGCB with:" : "PI / Lab at RGCB:"}</span>{" "}
-            {p.scientist_id ? <Link href={`/labs/${p.scientist_id}`} className="text-brand-700 hover:underline">{p.pi_name} lab family →</Link> : p.pi_name}</p>
+        {(steps.length > 1 || steps[0]?.home) && (
+          <div>
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">At RGCB</h2>
+            <Journey steps={steps} />
+          </div>
         )}
         {p.thesis_title && <p><span className="text-sm text-stone-500">Thesis:</span> <i>{p.thesis_title}</i></p>}
         {p.bio && <p className="whitespace-pre-line text-stone-800">{p.bio}</p>}
@@ -120,7 +125,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
                   <Link href={`/members/${m.id}`} className="hover:text-brand-700">
                     {m.full_name}
                   </Link>{" "}
-                  <span className="text-stone-500">· {PROGRAMS[m.program]}{m.batch_year ? ` ${m.batch_year}` : ""}</span>
+                  <span className="text-stone-500">· {roleLabel(m.program)}{m.batch_year ? ` ${m.batch_year}` : ""}</span>
                 </li>
               ))}
             </ul>

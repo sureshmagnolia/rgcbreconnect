@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getViewer, requireAdmin, requireVerified } from "@/lib/auth";
 import { createAdminClient, hasServiceKey } from "@/lib/supabase/admin";
-import { OPPORTUNITY_TYPES, PROGRAMS } from "@/lib/constants";
+import { HELP_WITH, OPPORTUNITY_TYPES, PROGRAMS } from "@/lib/constants";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { siteUrl } from "@/lib/email-template";
 import { isSmallImage } from "@/lib/image";
@@ -39,6 +39,13 @@ function friendly(error: { code?: string; message: string }, context: string): s
   return "Something went wrong. Please try again.";
 }
 
+/** Department / facility picked from the list (unit_id) or typed (unit_text); the database links typed names it knows. */
+function unitFields(f: FormData, prefix = "") {
+  const id = str(f, `${prefix}unit_id`, 40);
+  const unit_id = id && UUID.test(id) ? id : null;
+  return { unit_id, unit_text: unit_id ? null : str(f, `${prefix}unit_text`, 120) };
+}
+
 // ─── Apply to join ───
 // The email is always the Google-verified address of the signed-in user, never a typed one.
 export async function submitJoinRequest(_: FormState, f: FormData): Promise<FormState> {
@@ -48,7 +55,7 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
   if (profile?.status === "suspended" && !isAdmin) return { error: "This account is suspended. Please contact the moderators." };
 
   const program = String(f.get("program"));
-  if (!(program in PROGRAMS)) return { error: "Choose your role at RGCB." };
+  if (!(program in PROGRAMS) || program === "staff") return { error: "Choose what you did at RGCB." };
   const full_name = str(f, "full_name", 120);
   if (!full_name) return { error: "Your name is required." };
   const batch_year = year(f, "batch_year");
@@ -85,6 +92,7 @@ export async function submitJoinRequest(_: FormState, f: FormData): Promise<Form
     end_year: year(f, "end_year"),
     pi_name: str(f, "pi_name", 120),
     scientist_id,
+    ...unitFields(f),
     ...(also_guide_scientist_id || also_guide_name ? { also_guide_scientist_id, also_guide_name } : {}),
     phone,
     whatsapp,
@@ -117,8 +125,16 @@ export async function updateProfile(_: FormState, f: FormData): Promise<FormStat
   if (orcid && !/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(orcid))
     return { error: "ORCID iD should look like 0000-0002-1825-0097." };
 
+  const title = str(f, "title", 30);
+  if (title && !/^[A-Za-z .()/-]{1,30}$/.test(title)) return { error: "Title should be short, like Dr. or Prof." };
+  const help_with = f.getAll("help_with").map(String).filter((k) => k in HELP_WITH);
+
   const { error } = await supabase.from("profiles").update({
     full_name: str(f, "full_name", 120) ?? profile.full_name,
+    title,
+    help_with,
+    // Only sent when the form shows the department field.
+    ...(f.has("unit_id") ? unitFields(f) : {}),
     batch_year: year(f, "batch_year"),
     end_year: year(f, "end_year"),
     pi_name: str(f, "pi_name", 120),
@@ -379,4 +395,48 @@ export async function reviewGuideClaim(f: FormData) {
   const { error } = await supabase.rpc("review_guide_claim", { pid, approve: decision === "approve", note: str(f, "note", 300) });
   if (error) { friendly(error, "guide review"); throw new Error("Could not record the decision. Reload the page."); }
   revalidatePath("/admin");
+}
+
+// ─── "At RGCB" journey: extra roles over the years ───
+export async function addStint(_: FormState, f: FormData): Promise<FormState> {
+  const { supabase, profile } = await requireVerified();
+  if (!profile) return { error: "No profile found." };
+  const role = String(f.get("role"));
+  if (!(role in PROGRAMS) || role === "staff" || role === "faculty") return { error: "Choose a role." };
+  const start_year = year(f, "start_year");
+  if (!start_year) return { error: "Enter the year this role started." };
+  const end_year = year(f, "end_year");
+  if (end_year && end_year < start_year) return { error: "The end year is before the start year." };
+  const sid = str(f, "scientist_id", 40);
+  const { error } = await supabase.from("profile_stints").insert({
+    profile_id: profile.id, role, start_year, end_year,
+    scientist_id: sid && UUID.test(sid) ? sid : null, pi_name: str(f, "pi_name", 120),
+    ...unitFields(f),
+  });
+  if (error) return { error: error.code === "P0001" ? error.message : friendly(error, "profile") };
+  revalidatePath("/profile");
+  revalidatePath(`/members/${profile.id}`);
+  return { ok: "Role added." };
+}
+
+export async function deleteStint(f: FormData) {
+  const { supabase, profile } = await requireVerified();
+  const id = String(f.get("id"));
+  if (!profile || !UUID.test(id)) return;
+  await supabase.from("profile_stints").delete().eq("id", id).eq("profile_id", profile.id);
+  revalidatePath("/profile");
+  revalidatePath(`/members/${profile.id}`);
+}
+
+/** Members from the old mixed categories choose the role that fits, once. */
+export async function confirmMyRole(_: FormState, f: FormData): Promise<FormState> {
+  const { supabase, profile } = await requireVerified();
+  if (!profile) return { error: "No profile found." };
+  const role = String(f.get("role"));
+  if (!(role in PROGRAMS) || role === "staff" || role === "faculty") return { error: "Choose the role that fits best." };
+  const u = unitFields(f);
+  const { error } = await supabase.rpc("confirm_my_role", { new_role: role, unit: u.unit_id, unit_txt: u.unit_text });
+  if (error) return { error: error.code === "P0001" ? error.message : friendly(error, "profile") };
+  revalidatePath("/", "layout");
+  return { ok: "Thank you! Your profile now shows your role." };
 }

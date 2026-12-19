@@ -21,7 +21,7 @@ export async function GuideSection({ supabase, profile, scientists }: { supabase
   const relevant = !!mine || !!claim;
   return (
     <details id="guide" open={relevant} className="card mt-6 scroll-mt-4 space-y-3 [&[open]>summary]:mb-3">
-      <summary className="cursor-pointer font-semibold">🧑‍🔬 {mine ? "Your lab" : "Also a guide / PI at RGCB?"}</summary>
+      <summary className="cursor-pointer font-semibold">🧑‍🔬 {mine ? "Your lab" : "Became a scientist at RGCB?"}</summary>
       {mine ? (
         <p className="text-sm">
           ✓ You head the <Link href={`/labs/${mine.id}`} className="font-medium text-brand-700 hover:underline">{mine.full_name} lab</Link>.

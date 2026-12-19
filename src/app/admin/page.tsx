@@ -9,6 +9,7 @@ import {
 } from "@/app/admin-actions";
 import { adminResolveReport } from "@/app/community-actions";
 import { reviewGuideClaim } from "@/app/actions";
+import { UnitsAdmin } from "./UnitsAdmin";
 import { SetupCheck } from "./SetupCheck";
 import { deleteComment, deletePost } from "@/app/social-actions";
 import type { FacultyEntry } from "@/lib/types";
@@ -22,7 +23,7 @@ const ROW = "id, user_id, full_name, avatar, program, batch_year, pi_name, statu
 
 const ACTION_LABEL: Record<string, string> = {
   application_approved: "✅ approved application", application_auto_approved: "🤝 auto-approved (endorsements/supervisor)",
-  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_removed: "🚫 removed permanently", guide_approved: "🧑‍🔬 confirmed as guide", guide_declined: "declined guide request", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data", contacts_exported: "📇 downloaded the contact list:",
+  application_rejected: "❌ rejected application", member_suspended: "⛔ suspended", member_removed: "🚫 removed permanently", guide_approved: "🧑‍🔬 confirmed as guide", guide_declined: "declined guide request", member_reinstated: "♻️ reinstated", polls_cleared: "🧹 cleared all poll data", contacts_exported: "📇 downloaded the contact list:", unit_added: "🏛️ added unit", unit_renamed: "✏️ renamed unit", unit_name_added: "added an earlier unit name:", unit_name_removed: "removed a unit name:", units_merged: "🔀 merged units", unit_text_linked: "🔗 linked a typed unit name:",
   member_role_set: "🎓 changed role of", admin_role_set: "🛡️ changed admin role of", admin_removed: "🛡️ removed admin",
   posts_removed: "🗑️ removed a post by", comments_removed: "🗑️ removed a comment by",
   scientist_inserted: "🔬 added scientist", scientist_updated: "🔬 edited scientist", scientist_deleted: "🔬 removed scientist",
@@ -31,12 +32,14 @@ const ACTION_LABEL: Record<string, string> = {
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const tab = ["members", "reports", "scientists", "admins", "audit", "setup"].includes(sp.tab ?? "") ? sp.tab! : "members";
+  const tab = ["members", "reports", "scientists", "units", "admins", "audit", "setup"].includes(sp.tab ?? "") ? sp.tab! : "members";
   const { supabase, user, isSuperAdmin } = await requireAdmin();
-  const [{ data: adminRows }, { count: guideAsks }] = await Promise.all([
+  const [{ data: adminRows }, { count: guideAsks }, { data: typedUnits }] = await Promise.all([
     supabase.from("admins").select("user_id, role, created_at"),
     supabase.from("guide_claims").select("profile_id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.rpc("unit_text_queue"),
   ]);
+  const unitAsks = ((typedUnits ?? []) as unknown[]).length;
   const adminRole = new Map((adminRows ?? []).map((a) => [a.user_id, a.role as string]));
 
   return (
@@ -50,7 +53,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
         <nav className="-mx-1 flex max-w-full gap-1 overflow-x-auto rounded-lg bg-stone-100 p-1 text-sm whitespace-nowrap">
-          {[["members", "Members"], ["reports", "Reports"], ["scientists", guideAsks ? `Scientists (${guideAsks})` : "Scientists"], ["admins", "Admins"], ["audit", "Audit log"], ["setup", "Setup check"]].map(([k, l]) => (
+          {[["members", "Members"], ["reports", "Reports"], ["scientists", guideAsks ? `Scientists (${guideAsks})` : "Scientists"], ["units", unitAsks ? `Departments (${unitAsks})` : "Departments"], ["admins", "Admins"], ["audit", "Audit log"], ["setup", "Setup check"]].map(([k, l]) => (
             <Link key={k} href={`/admin?tab=${k}`} className={`rounded-md px-3 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{l}</Link>
           ))}
           <Link href="/community/polls" className="rounded-md px-3 py-1.5 text-stone-600">🗳️ Polls →</Link>
@@ -65,6 +68,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {tab === "members" && <Members sp={sp} adminRole={adminRole} isSuperAdmin={isSuperAdmin} />}
       {tab === "reports" && <Reports />}
       {tab === "scientists" && <><GuideClaims /><Scientists sp={sp} /></>}
+      {tab === "units" && <UnitsAdmin />}
       {tab === "admins" && <Admins sp={sp} adminRows={adminRows ?? []} isSuperAdmin={isSuperAdmin} me={user.id} />}
       {tab === "audit" && <Audit />}
       {tab === "setup" && <SetupCheck supabase={supabase} />}
@@ -137,7 +141,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     {Object.entries(PROGRAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                   <ConfirmButton className="btn-ghost py-1 text-xs" disabled={roleLocked} icon="🎓"
-                    title={`Change ${m.full_name}'s position at RGCB?`} message="This changes what their profile shows (PhD, Postdoc, Faculty…). It does not change admin rights."
+                    title={`Change ${m.full_name}'s position at RGCB?`} message="This changes what their profile shows (PhD, Technical staff, Scientist…). It does not change admin rights."
                     confirmLabel="Change position">Save</ConfirmButton>
                 </form>
                 {locked ? (
@@ -183,7 +187,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           })}
         </ul>
         <p className="text-xs text-stone-500">
-          &ldquo;At RGCB&rdquo; corrects a member&apos;s position (PhD, Postdoc, Faculty…) if they chose the wrong one when joining.
+          &ldquo;At RGCB&rdquo; corrects a member&apos;s position (PhD, Technical staff, Scientist…) if they chose the wrong one when joining.
           Admin and super admin rights are managed separately on the <Link href="/admin?tab=admins" className="underline">Admins tab</Link>.
           Suspend blocks a member from everything members-only (they canSuspended members lose access immediately. Their posts stay up until you remove them.apos;t re-apply to get around it); Reinstate restores access. The reason is private: it goes in the Audit log, not to the member. Their posts stay up until you remove them.
         </p>

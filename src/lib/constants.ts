@@ -1,14 +1,68 @@
 import type { OpportunityType, Program } from "./types";
 
+/** How each role is shown. Every group has its own name: nobody is "Other". */
 export const PROGRAMS: Record<Program, string> = {
-  phd: "PhD",
   msc: "MSc Biotechnology",
+  phd: "PhD",
+  trainee: "Trainee / intern",
   postdoc: "Postdoc",
-  project_fellow: "Project Fellow / Staff",
-  faculty: "Faculty / Scientist (current or former)",
-  staff: "Technical / Admin Staff",
-  other: "Other",
+  project_fellow: "Project fellow (JRF / SRF / RA)",
+  visiting: "Visiting researcher",
+  faculty: "Scientist",
+  technical: "Technical staff",
+  admin_staff: "Administration & accounts",
+  support: "Support services",
+  staff: "RGCB staff",
+  other: "RGCB member",
 };
+
+/** Role groups, in the order shown everywhere. Same weight for every group. */
+export const ROLE_GROUPS: { key: string; label: string; roles: Program[] }[] = [
+  { key: "students", label: "Students", roles: ["msc", "phd", "trainee"] },
+  { key: "research", label: "Research staff", roles: ["postdoc", "project_fellow", "visiting"] },
+  { key: "scientists", label: "Scientists", roles: ["faculty"] },
+  { key: "staff", label: "Staff", roles: ["technical", "admin_staff", "support", "staff"] },
+];
+export const roleGroup = (p: Program) => ROLE_GROUPS.find((g) => g.roles.includes(p))?.key ?? "other";
+
+/** Roles someone can pick when joining or adding a role ("staff" is the old mixed category). */
+export const PICKABLE_ROLES = ROLE_GROUPS.map((g) => ({ ...g, roles: g.roles.filter((r) => r !== "staff") }));
+
+/** "Scientist" / "Former scientist", otherwise the role's name. */
+export function roleLabel(p: Program, endYear?: number | null): string {
+  if (p === "faculty") return endYear ? "Former scientist" : "Scientist";
+  return PROGRAMS[p] ?? "RGCB member";
+}
+
+/**
+ * Where someone belonged, by role: a lab, their class (MSc / trainees), a department, or either for technical staff.
+ * Nobody is asked for a "supervisor" unless they had one.
+ */
+export type HomeKind = "self" | "lab" | "class" | "unit" | "lab_or_unit";
+export function homeKind(p: Program | ""): HomeKind {
+  if (p === "faculty") return "self";
+  if (p === "msc" || p === "trainee") return "class";
+  if (p === "phd" || p === "postdoc" || p === "project_fellow" || p === "visiting") return "lab";
+  if (p === "technical" || p === "other") return "lab_or_unit";
+  return "unit";
+}
+
+/** "Happy to help with": open to every member, whatever their role. */
+export const HELP_WITH: Record<string, string> = {
+  careers: "Careers & next steps",
+  techniques: "Lab techniques",
+  instruments: "Instruments & facilities",
+  admin_grants: "Admin, purchase & grants",
+  teaching: "Teaching & exams",
+};
+
+/** Adds the person's chosen title (Dr., Prof.) unless their name already starts with it. */
+export function withTitle(name: string, title?: string | null): string {
+  const t = title?.trim();
+  if (!t) return name;
+  const key = (w: string) => w.replace(/\.$/, "").toLowerCase();
+  return key(name.trim().split(/\s+/)[0] ?? "") === key(t.split(/\s+/)[0]) ? name : `${t} ${name}`;
+}
 
 // Editable list. Free text is also accepted, so this only drives filter chips.
 export const OPPORTUNITY_TYPES: Record<OpportunityType, string> = {

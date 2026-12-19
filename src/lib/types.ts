@@ -1,4 +1,5 @@
-export type Program = "phd" | "msc" | "postdoc" | "project_fellow" | "faculty" | "staff" | "other";
+export type Program = "phd" | "msc" | "postdoc" | "project_fellow" | "faculty" | "staff" | "other"
+  | "trainee" | "visiting" | "technical" | "admin_staff" | "support";
 export type MemberStatus = "unclaimed" | "pending" | "verified" | "suspended";
 export type OpportunityType = "phd" | "postdoc" | "industry" | "grant" | "collaboration" | "internship" | "other";
 
@@ -28,6 +29,15 @@ export interface Profile {
   mentor_relocation: string[];
   can_refer: boolean;
   avatar: string | null;
+  /** Department / facility / section (see units). */
+  unit_id?: string | null;
+  /** A typed unit name not yet linked by a moderator. */
+  unit_text?: string | null;
+  /** How they like to be introduced: Dr., Prof., … */
+  title?: string | null;
+  /** Old mixed category: asked once to pick the role that fits. */
+  role_review?: boolean;
+  help_with?: string[];
 }
 
 export interface JoinRequest {
@@ -48,6 +58,8 @@ export interface JoinRequest {
   vouchers: string | null;
   supervisor_id: string | null;
   scientist_id?: string | null;
+  unit_id?: string | null;
+  unit_text?: string | null;
   phone?: string | null;
   whatsapp?: string | null;
   created_at: string;
@@ -73,6 +85,8 @@ export interface PendingApplication {
   supervisor_id: string | null;
   supervisor_name: string | null;
   names_me_as_supervisor: boolean;
+  unit_name?: string | null;
+  i_am_colleague?: boolean;
 }
 
 export interface FacultyEntry {

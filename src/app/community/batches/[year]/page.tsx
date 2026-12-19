@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireVerified } from "@/lib/auth";
-import { PROGRAMS } from "@/lib/constants";
+import { roleLabel } from "@/lib/constants";
 import { Avatar } from "@/components/Avatar";
 import type { Profile } from "@/lib/types";
 
@@ -39,7 +39,7 @@ export default async function Batch({ params }: { params: Promise<{ year: string
               <Link href={`/members/${p.id}`} className="card flex h-full flex-col items-center p-4 text-center hover:border-brand-500">
                 <Avatar src={p.avatar} name={p.full_name} size={72} />
                 <b className="mt-2 text-sm">{p.full_name}</b>
-                <span className="text-xs text-stone-500">{PROGRAMS[p.program]}{p.pi_name ? ` · ${p.pi_name}` : ""}</span>
+                <span className="text-xs text-stone-500">{roleLabel(p.program)}{p.pi_name ? ` · ${p.pi_name}` : ""}</span>
                 {(p.current_org || p.city) && <span className="mt-1 text-xs text-stone-600">Now: {[p.current_org, p.city ?? p.country].filter(Boolean).join(", ")}</span>}
               </Link>
             </li>

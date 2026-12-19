@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth";
 
 const FEATURES = [
-  ["Lab-lineage directory", "Find people by PI, research division, program and batch, not just graduation year."],
+  ["Everyone who was part of RGCB", "Students, scientists, research and technical staff, administration and support teams: find people by lab, department, role and year."],
   ["Opportunities & referrals", "PhD, postdoc and industry R&D openings, marked when the poster can refer you internally."],
   ["Mentorship & relocation desk", "See who will read a fellowship SOP or tell you what moving to Germany, the US or Bengaluru is really like."],
   ["Private by default", "Every member is vouched for by three alumni or a moderator. Emails stay hidden; people reach you through a message relay."],
@@ -63,7 +63,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <h2 className="font-semibold text-brand-900">How joining works</h2>
         <ol className="mt-3 grid gap-3 text-sm text-stone-700 sm:grid-cols-3">
           <li><b>1. Sign in with Google.</b> That&apos;s your verified email.</li>
-          <li><b>2. Tell us your RGCB role:</b> program, PI, years, a photo, and who can vouch for you.</li>
+          <li><b>2. Tell us about your time at RGCB:</b> what you did, where you worked, your years, and who can vouch for you.</li>
           <li><b>3. Three members endorse you</b>, or a moderator approves. Then everything opens up.</li>
         </ol>
       </section>

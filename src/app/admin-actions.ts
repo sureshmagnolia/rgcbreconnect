@@ -158,3 +158,67 @@ export async function adminTestEmail() {
   if (!ok) back("setup", { code: "P0001", message: "The test email could not be sent. Check the Apps Script status above and Vercel → Logs for \"[mail via script]\"." });
   back("setup", null, `Test email sent to ${user.email}. Check your inbox (and spam folder).`);
 }
+
+// ─── Units: departments, facilities and sections whose names change over time ───
+const yr = (f: FormData, k: string) => { const n = Number(f.get(k)); return Number.isInteger(n) && n >= 1980 && n <= 2100 ? n : null; };
+const txt = (f: FormData, k: string, max = 120) => String(f.get(k) ?? "").trim().slice(0, max);
+const KINDS = ["department", "facility", "section"];
+
+export async function adminAddUnit(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const name = txt(f, "name"), kind = String(f.get("kind"));
+  if (name.length < 2 || !KINDS.includes(kind)) back("units", { code: "P0001", message: "Give a name and a type." });
+  const { error } = await supabase.rpc("admin_add_unit", { k: kind, n: name, since: yr(f, "since") });
+  back("units", error, `Added ${name}.`);
+}
+
+export async function adminRenameUnit(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const u = String(f.get("uid")), name = txt(f, "name"), since = yr(f, "since");
+  if (!UUID.test(u) || name.length < 2 || !since) back("units", { code: "P0001", message: "Give the new name and the year it started." });
+  const { error } = await supabase.rpc("admin_rename_unit", { u, n: name, since });
+  back("units", error, `Renamed. The old name stays in the history, so earlier members still see it.`);
+}
+
+export async function adminAddUnitName(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const u = String(f.get("uid")), name = txt(f, "name");
+  if (!UUID.test(u) || name.length < 2) back("units", { code: "P0001", message: "Give the earlier name." });
+  const { error } = await supabase.rpc("admin_add_unit_name", { u, n: name, from_y: yr(f, "from"), to_y: yr(f, "to") });
+  back("units", error, `Added “${name}” as an earlier name.`);
+}
+
+export async function adminRemoveUnitName(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const nid = String(f.get("nid"));
+  if (!UUID.test(nid)) back("units", { message: "Bad request" });
+  const { error } = await supabase.rpc("admin_remove_unit_name", { nid });
+  back("units", error, "Name removed from the history.");
+}
+
+export async function adminUpdateUnit(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const u = String(f.get("uid")), kind = String(f.get("kind"));
+  if (!UUID.test(u) || !KINDS.includes(kind)) back("units", { message: "Bad request" });
+  const { error } = await supabase.rpc("admin_update_unit", { u, k: kind, descr: txt(f, "description", 1000), closed: yr(f, "closed") });
+  back("units", error, "Saved.");
+}
+
+export async function adminMergeUnits(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const src = String(f.get("uid")), dst = String(f.get("into"));
+  if (!UUID.test(src) || !UUID.test(dst)) back("units", { code: "P0001", message: "Choose the unit to merge into." });
+  const { error } = await supabase.rpc("admin_merge_units", { src, dst });
+  back("units", error, "Merged. Everyone and every name moved across.");
+}
+
+/** A name a member typed: link it to an existing unit (as one of its names) or add it as a new unit. */
+export async function adminResolveUnitText(f: FormData) {
+  const { supabase } = await requireAdmin();
+  const t = txt(f, "txt"), target = String(f.get("target") ?? ""), kind = String(f.get("kind") ?? "department");
+  if (!t || (target !== "new" && !UUID.test(target)) || !KINDS.includes(kind)) back("units", { code: "P0001", message: "Choose where this name belongs." });
+  const { data, error } = await supabase.rpc("admin_resolve_unit_text", {
+    txt: t, target: target === "new" ? null : target, k: kind, from_y: yr(f, "from"), to_y: yr(f, "to"),
+  });
+  back("units", error, `“${t}” linked for ${data ?? 0} ${data === 1 ? "person" : "people"}.`);
+}

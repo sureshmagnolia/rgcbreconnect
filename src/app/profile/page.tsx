@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { requireVerified } from "@/lib/auth";
 import { loadScientists } from "@/lib/scientists";
+import { loadUnits } from "@/lib/units";
 import { ProfileForm } from "./ProfileForm";
 import { DeleteAccount } from "./DeleteAccount";
 import { GuideSection } from "./GuideSection";
+import { JourneySection } from "./JourneySection";
+import { RoleReview } from "@/components/RoleReview";
 
 export const metadata = { title: "My profile" };
 
@@ -26,10 +29,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </div>
     );
   }
-  const [{ data: contact }, scientists] = await Promise.all([
+  const [{ data: contact }, scientists, units] = await Promise.all([
     supabase.from("profile_contacts")
       .select("email, show_email, birth_day, birth_month, birthday_visible, phone, whatsapp, show_phone, coffee_opt_in").eq("profile_id", profile.id).maybeSingle(),
     loadScientists(supabase),
+    loadUnits(supabase),
   ]);
   return (
     <div className="mx-auto max-w-3xl">
@@ -39,12 +43,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </div>
       {welcome && (
         <p className="mb-4 rounded-md bg-brand-50 p-3 text-sm text-brand-900">
-          🎉 Your alumni profile is live. Add your birthday, current role and city so batchmates can find you.
+          🎉 Your alumni profile is live. Add your birthday, current role and city so the people you knew can find you.
         </p>
       )}
-      <ProfileForm p={profile} scientists={scientists}
+      {profile.role_review && <div className="mb-4"><RoleReview current={profile.program} year={profile.batch_year} units={units} /></div>}
+      <ProfileForm p={profile} scientists={scientists} units={units}
         contact={{ phone: contact?.phone ?? null, whatsapp: contact?.whatsapp ?? null, showPhone: contact?.show_phone ?? false, coffee: contact?.coffee_opt_in ?? false }} email={contact?.email ?? null} showEmail={contact?.show_email ?? false}
         birthday={{ day: contact?.birth_day ?? null, month: contact?.birth_month ?? null, visible: contact?.birthday_visible ?? true }} />
+      <JourneySection supabase={supabase} profile={profile} scientists={scientists} units={units} />
       <GuideSection supabase={supabase} profile={profile} scientists={scientists} />
       <div className="mt-10"><DeleteAccount /></div>
     </div>

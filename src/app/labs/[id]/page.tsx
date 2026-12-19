@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireVerified } from "@/lib/auth";
-import { PROGRAMS } from "@/lib/constants";
+import { roleGroup } from "@/lib/constants";
 import { Avatar } from "@/components/Avatar";
-import type { Profile } from "@/lib/types";
+import { byYear, mergeMembers, PERSON_COLS, PersonTile, type Person } from "@/components/PersonTile";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-type M = Pick<Profile, "id" | "full_name" | "avatar" | "program" | "batch_year" | "end_year" | "current_position" | "current_org" | "city" | "country">;
 
 export default async function LabFamily({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,21 +13,21 @@ export default async function LabFamily({ params }: { params: Promise<{ id: stri
   const { supabase, profile: me } = await requireVerified();
   const { data: s } = await supabase.from("scientists").select("*").eq("id", id).maybeSingle();
   if (!s) notFound();
-  const cols = "id, full_name, avatar, program, batch_year, end_year, current_position, current_org, city, country";
-  const [{ data: rows }, { data: head }] = await Promise.all([
-    supabase.from("profiles").select(cols).eq("scientist_id", id).eq("status", "verified")
+  const [{ data: rows }, { data: extra }, { data: head }] = await Promise.all([
+    supabase.from("profiles").select(PERSON_COLS).eq("scientist_id", id).eq("status", "verified")
       .order("batch_year", { nullsFirst: false }).order("full_name"),
-    s.profile_id ? supabase.from("profiles").select(cols).eq("id", s.profile_id).maybeSingle() : Promise.resolve({ data: null }),
+    // People who were in this lab in another role (e.g. an MSc project here, PhD elsewhere).
+    supabase.from("profile_stints").select(`role, start_year, end_year, profiles!inner(${PERSON_COLS}, status)`)
+      .eq("scientist_id", id).eq("profiles.status", "verified"),
+    s.profile_id ? supabase.from("profiles").select(PERSON_COLS).eq("id", s.profile_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const members = ((rows ?? []) as M[]).filter((m) => m.id !== s.profile_id);
-  const byYear = new Map<string, M[]>();
-  for (const m of members) {
-    const k = m.batch_year ? String(m.batch_year) : "Year not given";
-    byYear.set(k, [...(byYear.get(k) ?? []), m]);
-  }
-  const countries = new Set(members.map((m) => m.country).filter(Boolean)).size;
+  const all = mergeMembers((rows ?? []) as Person[], (extra ?? []) as never).filter((m) => m.id !== s.profile_id);
+  // Technical and other staff who worked in the lab are its "lab team", shown alongside the students.
+  const team = all.filter((m) => roleGroup(m.role) === "staff");
+  const members = all.filter((m) => roleGroup(m.role) !== "staff");
+  const countries = new Set(all.map((m) => m.country).filter(Boolean)).size;
   const mine = me?.scientist_id === id;
-  const h = head as M | null;
+  const h = head as Person | null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -39,7 +38,7 @@ export default async function LabFamily({ params }: { params: Promise<{ id: stri
         <p className="text-sm text-stone-600">
           {[s.designation, s.division, s.is_current ? "Current RGCB scientist" : "Former RGCB scientist"].filter(Boolean).join(" · ")}
         </p>
-        <p className="mt-3 text-sm"><b>{members.length}</b> {members.length === 1 ? "member" : "members"} on ReConnect{countries > 1 ? ` across ${countries} countries` : ""}</p>
+        <p className="mt-3 text-sm"><b>{new Set(all.map((m) => m.id)).size}</b> {all.length === 1 ? "member" : "members"} on ReConnect{countries > 1 ? ` across ${countries} countries` : ""}</p>
         {mine && <p className="mt-2 chip-brand">🏡 This is your lab family</p>}
         {h && (
           <Link href={`/members/${h.id}`} className="mx-auto mt-4 flex w-fit items-center gap-3 rounded-full bg-brand-50 py-1.5 pl-1.5 pr-4 hover:bg-brand-100">
@@ -49,35 +48,28 @@ export default async function LabFamily({ params }: { params: Promise<{ id: stri
         )}
       </header>
 
-      {members.length === 0 ? (
+      {all.length === 0 ? (
         <p className="card text-center text-stone-600">No one from this lab has joined yet. Know someone? Send them the link to ReConnect!</p>
-      ) : (
+      ) : members.length > 0 && (
         <ol className="relative space-y-6 border-l-2 border-brand-100 pl-6">
-          {[...byYear.entries()].map(([year, ms]) => (
+          {byYear(members).map(([year, ms]) => (
             <li key={year}>
               <span className="absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2 border-white bg-brand-500" aria-hidden />
               <h2 className="text-sm font-bold text-brand-700">{year === "Year not given" ? year : `Joined ${year}`}</h2>
               <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                {ms.map((m) => (
-                  <li key={m.id}>
-                    <Link href={`/members/${m.id}`} className={`card flex items-center gap-3 p-3 hover:border-brand-500 ${m.id === me?.id ? "ring-2 ring-brand-500" : ""}`}>
-                      <Avatar src={m.avatar} name={m.full_name} size={40} />
-                      <span className="min-w-0 text-sm">
-                        <b className="block truncate">{m.full_name}{m.id === me?.id ? " (you)" : ""}</b>
-                        <span className="block truncate text-xs text-stone-500">
-                          {PROGRAMS[m.program]}{m.end_year ? ` · until ${m.end_year}` : ""}
-                        </span>
-                        {(m.current_org || m.city) && (
-                          <span className="block truncate text-xs text-stone-500">Now: {[m.current_org, m.city, m.country].filter(Boolean).join(", ")}</span>
-                        )}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+                {ms.map((m) => <li key={`${m.id}-${m.role}`}><PersonTile m={m} me={me?.id} /></li>)}
               </ul>
             </li>
           ))}
         </ol>
+      )}
+      {team.length > 0 && (
+        <section>
+          <h2 className="mb-2 font-semibold">🔧 Lab team</h2>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {team.map((m) => <li key={`${m.id}-${m.role}`}><PersonTile m={m} me={me?.id} /></li>)}
+          </ul>
+        </section>
       )}
     </div>
   );

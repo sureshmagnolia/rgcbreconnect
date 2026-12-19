@@ -40,15 +40,18 @@ export default async function PendingPage() {
         </div>
         <p className="mt-4 text-xs text-stone-500">
           {pending.program === "faculty"
-            ? "Faculty applications are verified by a moderator. Endorsements from members help them decide."
-            : `You'll get access as soon as ${ENDORSEMENTS_NEEDED} members vouch for you${pending.supervisor_id ? `, ${pending.pi_name} confirms you as their student` : ""}, or a moderator approves you.`}
+            ? "Scientist applications are verified by a moderator. Endorsements from members help them decide."
+            : `You'll get access as soon as ${ENDORSEMENTS_NEEDED} members vouch for you${
+                pending.program === "msc" || pending.program === "trainee" ? ", 2 classmates from your year do, a faculty member confirms you"
+                : ["technical", "admin_staff", "support"].includes(pending.program) ? ", 2 colleagues from the same department or lab do" : ""
+              }${pending.supervisor_id ? `, ${pending.pi_name} confirms you` : ""}, or a moderator approves you.`}
           Refresh this page to check.
         </p>
       </div>
 
       <div className="card space-y-2 text-sm">
         <h2 className="font-semibold">Speed it up</h2>
-        <p className="text-stone-600">Send this link to labmates or batchmates who are already members:</p>
+        <p className="text-stone-600">Send this link to classmates, labmates or colleagues who are already members:</p>
         <CopyLink url={`${site}/applications#${pending.id}`} />
       </div>
       <p className="text-center text-xs text-stone-500">Signed in as {user.email}</p>

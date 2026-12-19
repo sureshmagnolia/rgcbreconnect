@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PROGRAMS } from "@/lib/constants";
+import { roleLabel, withTitle } from "@/lib/constants";
 import type { Profile } from "@/lib/types";
 import { Avatar } from "./Avatar";
 
@@ -11,11 +11,11 @@ export function ProfileCard({ p }: { p: Profile }) {
         <Avatar src={p.avatar} name={p.full_name} size={48} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-semibold text-stone-900">{p.full_name}</h3>
+            <h3 className="font-semibold text-stone-900">{withTitle(p.full_name, p.title)}</h3>
             {unclaimed && <span className="chip">Not yet joined</span>}
           </div>
       <p className="mt-0.5 text-sm text-stone-600">
-        {PROGRAMS[p.program]}{p.batch_year ? ` · ${p.batch_year}${p.end_year ? `–${p.end_year}` : ""}` : ""}
+        {roleLabel(p.program, p.end_year)}{p.batch_year ? ` · ${p.batch_year}${p.end_year ? `–${p.end_year}` : ""}` : ""}
         {p.pi_name ? ` · ${p.pi_name} lab` : ""}
       </p>
       {(p.current_position || p.current_org) && (

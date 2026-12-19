@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth";
 import { JoinForm } from "./JoinForm";
 import { loadScientists } from "@/lib/scientists";
+import { loadUnits } from "@/lib/units";
 
 export const metadata = { title: "Apply to join" };
 
@@ -34,7 +35,7 @@ export default async function JoinPage() {
       </div>
     );
   }
-  const scientists = await loadScientists(supabase);
+  const [scientists, units] = await Promise.all([loadScientists(supabase), loadUnits(supabase)]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -50,9 +51,9 @@ export default async function JoinPage() {
         <div>
           <h1 className="text-2xl font-bold">Apply to join RGCB ReConnect</h1>
           <p className="mt-1 text-stone-600">
-            Tell us about your time at RGCB. Your application is shown to existing members. Once{" "}
-            <b>three of them vouch for you</b>, your <b>PI confirms you</b> as their student, or a moderator
-            approves you, you get full access.
+            Tell us about your time at RGCB. Your application is shown to existing members, and you get full access
+            once people who knew you confirm you: <b>your PI</b>, <b>two classmates or colleagues</b> from your class,
+            lab or department, <b>three members</b>, or a moderator.
           </p>
         </div>
       )}
@@ -67,6 +68,7 @@ export default async function JoinPage() {
         defaultName={(user.user_metadata?.full_name as string) ?? ""}
         previous={pending?.status === "rejected" || (adminSetup && pending?.status === "pending") ? pending : null}
         adminSetup={adminSetup}
+        units={units}
         scientists={scientists}
       />
     </div>

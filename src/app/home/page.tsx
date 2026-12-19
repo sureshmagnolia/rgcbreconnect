@@ -2,10 +2,12 @@ import Link from "next/link";
 import { CommunityBoxes, loadCommunity } from "./community";
 import { requireVerified } from "@/lib/auth";
 import { loadFeed } from "@/lib/feed";
-import { PROGRAMS, todayIST } from "@/lib/constants";
+import { roleLabel, todayIST } from "@/lib/constants";
 import { Avatar } from "@/components/Avatar";
 import { Greeting } from "@/components/Greeting";
 import { GetTheApp } from "@/components/GetTheApp";
+import { RoleReview } from "@/components/RoleReview";
+import { loadUnits } from "@/lib/units";
 import { Composer } from "@/components/feed/Composer";
 import { PostCard } from "@/components/feed/PostCard";
 import type { Opportunity, PendingApplication, Profile } from "@/lib/types";
@@ -103,12 +105,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           <div>
             <h1 className="text-2xl font-bold"><Greeting name={profile?.full_name ?? "there"} /> 👋</h1>
             <p className="text-sm text-stone-600">
-              {profile ? `${PROGRAMS[profile.program]}${profile.batch_year ? ` · Batch of ${profile.batch_year}` : ""}${profile.pi_name ? ` · ${profile.pi_name} lab` : ""}` : "Moderator"}
+              {profile ? `${roleLabel(profile.program, profile.end_year)}${profile.batch_year ? ` · ${profile.program === "msc" || profile.program === "trainee" ? "Class of" : "Since"} ${profile.batch_year}` : ""}${profile.pi_name ? ` · ${profile.pi_name} lab` : ""}` : "Moderator"}
             </p>
           </div>
         </header>
 
         <GetTheApp />
+        {profile?.role_review && <RoleReview current={profile.program} year={profile.batch_year} units={await loadUnits(supabase)} />}
 
         {!profile && isAdmin && (
           <Link href="/join" className="card flex items-center gap-3 border-brand-100 bg-brand-50 hover:bg-brand-100">
@@ -237,7 +240,7 @@ function PeopleBox({ title, people, empty, href }: { title: string; people: Mini
                 <Avatar src={p.avatar} name={p.full_name} size={30} />
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{p.full_name}</span>
-                  <span className="block truncate text-xs text-stone-500">{p.current_org ?? (p.batch_year ? `Batch ${p.batch_year}` : PROGRAMS[p.program])}</span>
+                  <span className="block truncate text-xs text-stone-500">{p.current_org ?? (p.batch_year ? `Batch ${p.batch_year}` : roleLabel(p.program))}</span>
                 </span>
               </Link>
             </li>

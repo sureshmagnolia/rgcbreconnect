@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { timeAgo } from "@/lib/feed";
 import { requireVerified } from "@/lib/auth";
-import { ENDORSEMENTS_NEEDED, PROGRAMS } from "@/lib/constants";
+import { ENDORSEMENTS_NEEDED, roleLabel } from "@/lib/constants";
 import { approveRequest, endorse, endorseAsSupervisor, reapproveRequest, rejectRequest } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { ConfirmButton } from "@/components/confirm/ConfirmButton";
@@ -16,7 +16,7 @@ export default async function ApplicationsPage() {
 
   // People from my lab or my batch first: they're the ones I'm most likely to recognise.
   const rank = (a: PendingApplication) =>
-    (a.names_me_as_supervisor ? -10 : 0) +
+    (a.names_me_as_supervisor ? -10 : 0) + (a.i_am_colleague ? -5 : 0) +
     (profile?.pi_name && a.pi_name && a.pi_name.toLowerCase() === profile.pi_name.toLowerCase() ? 0 : 2) +
     (profile?.batch_year && a.batch_year && Math.abs(a.batch_year - profile.batch_year) <= 1 ? 0 : 1);
   apps.sort((a, b) => rank(a) - rank(b));
@@ -41,8 +41,10 @@ export default async function ApplicationsPage() {
         <h1 className="text-2xl font-bold">Applications to join</h1>
         <p className="text-sm text-stone-600">
           Vouch for everyone you know was at RGCB; there&apos;s no limit on how many people you can endorse. An
-          application is approved when {ENDORSEMENTS_NEEDED} members endorse it, when the applicant&apos;s PI confirms them
-          {isAdmin ? ", or when you approve it as a moderator" : ""}. Faculty applications are approved by moderators.
+          application is approved when {ENDORSEMENTS_NEEDED} members vouch for it, when 2 classmates (MSc) or 2 colleagues
+          from the same department or lab (staff) vouch, when the applicant&apos;s PI confirms them, when a faculty member
+          confirms an MSc student or trainee{isAdmin ? ", or when you approve it as a moderator" : ""}.
+          Scientist applications are approved by moderators.
         </p>
       </div>
 
@@ -61,16 +63,18 @@ export default async function ApplicationsPage() {
                       <h2 className="text-base font-semibold">{a.full_name}</h2>
                       {a.names_me_as_supervisor
                         ? <span className="chip bg-amber-100 text-amber-800">Names you as supervisor</span>
+                        : a.i_am_colleague ? <span className="chip bg-brand-100 text-brand-800">{a.program === "msc" || a.program === "trainee" ? "Your classmate? Your vouch counts double" : "Your colleague? Your vouch counts double"}</span>
                         : sameLab && <span className="chip-brand">Your lab / batch</span>}
-                      {a.program === "faculty" && <span className="chip">Faculty: moderator approval</span>}
+                      {a.program === "faculty" && <span className="chip">Scientist: moderator approval</span>}
                     </div>
                     <p>
-                      {PROGRAMS[a.program]}
+                      {roleLabel(a.program, a.end_year)}
                       {a.batch_year ? ` · ${a.batch_year}${a.end_year ? `–${a.end_year}` : "–present"}` : ""}
+                      {a.unit_name ? ` · ${a.unit_name}` : ""}
                       {a.pi_name ? ` · ${a.pi_name} lab` : ""}{a.supervisor_id ? " ✓" : ""}
                       {a.division ? ` · ${a.division}` : ""}
                     </p>
-                    {a.vouchers && <p><span className="text-stone-500">Labmates / batchmates:</span> {a.vouchers}</p>}
+                    {a.vouchers && <p><span className="text-stone-500">People who knew them:</span> {a.vouchers}</p>}
                     {a.evidence && <p className="whitespace-pre-line text-stone-700"><span className="text-stone-500">Comments:</span> {a.evidence}</p>}
                     {isAdmin && a.email && <p className="text-stone-500">Google account: {a.email}</p>}
                     <p className="text-xs text-stone-400">Applied {new Date(a.created_at).toLocaleDateString("en-IN")}</p>

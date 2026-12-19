@@ -19,6 +19,7 @@ export default async function Community() {
   const tiles = [
     ...(polls ? [{ href: "/community/polls", icon: "🗳️", title: "Polls", text: "Have your say: vote openly or secretly." }] : []),
     { href: "/labs", icon: "🌳", title: "Lab families", text: "Every RGCB scientist and the students who trained with them. Find your academic siblings." },
+    { href: "/units", icon: "🏛️", title: "Departments & facilities", text: "The technical, administrative and support teams, under every name they've had. Find colleagues from your years." },
     { href: "/community/batches", icon: "🏆", title: "Batches & batch race", text: "One page per batch, and which batch has brought the most people back." },
     { href: "/community/events", icon: "📅", title: "Events", text: events ? `${events} coming up: Science Chai, AMAs, reunions and meetups.` : "Science Chai talks, AMAs, reunions and meetups. Host one!" },
     ...(quizList.length ? [{ href: "/community/quiz", icon: "🧠", title: "Weekly quiz", text: openQuiz ? "A quiz is open now. Answer in 10 seconds!" : "Science and RGCB trivia, and “guess the image”." }] : []),

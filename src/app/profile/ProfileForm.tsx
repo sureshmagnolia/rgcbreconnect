@@ -1,7 +1,9 @@
 "use client";
 import { useActionState } from "react";
 import { updateProfile } from "@/app/actions";
-import { PROGRAMS } from "@/lib/constants";
+import { HELP_WITH, homeKind, roleLabel } from "@/lib/constants";
+import type { Unit } from "@/lib/units";
+import { UnitPicker } from "@/components/UnitPicker";
 import type { Profile, Scientist } from "@/lib/types";
 import { PiPicker } from "@/components/PiPicker";
 import { CountryPicker } from "@/components/CountryPicker";
@@ -23,11 +25,12 @@ const MONTHS = ["January","February","March","April","May","June","July","August
 
 export type Contact = { phone: string | null; whatsapp: string | null; showPhone: boolean; coffee: boolean };
 
-export function ProfileForm({ p, email, showEmail, birthday, scientists, contact }:
-  { p: Profile; scientists: Scientist[]; contact: Contact; email: string | null; showEmail: boolean; birthday: { day: number | null; month: number | null; visible: boolean } }) {
+export function ProfileForm({ p, email, showEmail, birthday, scientists, units, contact }:
+  { p: Profile; scientists: Scientist[]; units: Unit[]; contact: Contact; email: string | null; showEmail: boolean; birthday: { day: number | null; month: number | null; visible: boolean } }) {
   const [state, action, busy] = useActionState(updateProfile, {});
   const [sameWa, setSameWa] = useState(!contact.whatsapp || contact.whatsapp === contact.phone);
   const lock = useEditLock(state);
+  const home = homeKind(p.program);
   return (
     <form action={action} onInput={lock.touch} onChange={lock.touch} className="space-y-6">
       <EditLockBar lock={lock} busy={busy} label="profile" state={state} />
@@ -39,19 +42,32 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists, contact
         <AvatarInput name="avatar" initial={p.avatar} personName={p.full_name} />
       </section>
       <section className="card grid gap-4 sm:grid-cols-2">
-        <h2 className="font-semibold sm:col-span-2">Time at RGCB <span className="font-normal text-stone-500">· {PROGRAMS[p.program]}</span></h2>
-        <Field name="full_name" label="Full name" d={p.full_name} span />
+        <h2 className="font-semibold sm:col-span-2">Time at RGCB <span className="font-normal text-stone-500">· {roleLabel(p.program, p.end_year)}</span></h2>
+        <Field name="full_name" label="Full name" d={p.full_name} />
+        <Field name="title" label="Title, if you use one (e.g. Dr., Prof.)" d={p.title} />
         <Field name="batch_year" label="Year joined" d={p.batch_year} type="number" />
         <Field name="end_year" label="Year left" d={p.end_year} type="number" />
-        <div className="sm:col-span-2">
-          <PiPicker scientists={scientists} label="PI / Lab (your lab family)" defaultId={p.scientist_id} defaultName={p.pi_name} />
-        </div>
-        <div>
-          <label className="label" htmlFor="division">Research division</label>
-          <input id="division" name="division" maxLength={120} defaultValue={p.division ?? ""} className="input"
-            placeholder="e.g. Cancer Research, Neurobiology" />
-        </div>
-        <Field name="thesis_title" label="Thesis / project title" d={p.thesis_title} span />
+        {home !== "unit" && home !== "self" && (
+          <div className="sm:col-span-2">
+            <PiPicker scientists={scientists}
+              label={home === "class" ? "Lab for your project or dissertation (optional)" : home === "lab_or_unit" ? "Lab, if you worked in one" : "PI / Lab (your lab family)"}
+              defaultId={p.scientist_id} defaultName={p.pi_name} />
+          </div>
+        )}
+        {(home === "unit" || home === "lab_or_unit" || p.unit_id || p.unit_text) && (
+          <div className="sm:col-span-2">
+            <UnitPicker units={units} year={p.batch_year} label="Department, facility or section"
+              defaultId={p.unit_id} defaultText={p.unit_text} />
+          </div>
+        )}
+        {home !== "unit" && (
+          <div>
+            <label className="label" htmlFor="division">Research division</label>
+            <input id="division" name="division" maxLength={120} defaultValue={p.division ?? ""} className="input"
+              placeholder="e.g. Cancer Research, Neurobiology" />
+          </div>
+        )}
+        {home !== "unit" && <Field name="thesis_title" label="Thesis / project title" d={p.thesis_title} span />}
       </section>
 
       <section className="card grid gap-4 sm:grid-cols-2">
@@ -73,6 +89,16 @@ export function ProfileForm({ p, email, showEmail, birthday, scientists, contact
 
       <section className="card space-y-3">
         <h2 className="font-semibold">Mentorship & relocation desk</h2>
+        <div>
+          <p className="label">Happy to help others with</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {Object.entries(HELP_WITH).map(([k, v]) => (
+              <label key={k} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="help_with" value={k} defaultChecked={p.help_with?.includes(k)} /> {v}
+              </label>
+            ))}
+          </div>
+        </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="mentor_applications" defaultChecked={p.mentor_applications} />
           I&apos;m open to reviewing SOPs and fellowship applications

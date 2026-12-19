@@ -1,17 +1,23 @@
 "use client";
 import { useActionState, useState } from "react";
 import { submitJoinRequest } from "@/app/actions";
-import { PROGRAMS } from "@/lib/constants";
-import type { JoinRequest, Scientist } from "@/lib/types";
+import { homeKind, PICKABLE_ROLES, PROGRAMS } from "@/lib/constants";
+import type { JoinRequest, Program, Scientist } from "@/lib/types";
+import type { Unit } from "@/lib/units";
+import { UnitPicker } from "@/components/UnitPicker";
 import { PiPicker } from "@/components/PiPicker";
 import { AvatarInput } from "@/components/AvatarInput";
 
-export function JoinForm({ email, defaultName, previous, scientists, adminSetup }:
-  { email: string; defaultName: string; previous: JoinRequest | null; scientists: Scientist[]; adminSetup?: boolean }) {
+export function JoinForm({ email, defaultName, previous, scientists, units, adminSetup }:
+  { email: string; defaultName: string; previous: JoinRequest | null; scientists: Scientist[]; units: Unit[]; adminSetup?: boolean }) {
   const [state, action, busy] = useActionState(submitJoinRequest, {});
   const [name, setName] = useState(previous?.full_name ?? defaultName);
   const [program, setProgram] = useState<string>(previous?.program ?? "");
   const isFaculty = program === "faculty";
+  const home = homeKind(program as Program | "");
+  const [joined, setJoined] = useState<number | null>(previous?.batch_year ?? null);
+  // Technical staff (and "not listed") worked either in a lab or in a department/facility.
+  const [where, setWhere] = useState<"lab" | "unit">(previous?.unit_id || previous?.unit_text ? "unit" : "lab");
   const [alsoGuide, setAlsoGuide] = useState(false);
   const [sameWa, setSameWa] = useState(!previous?.whatsapp || previous.whatsapp === previous.phone);
 
@@ -32,21 +38,31 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
             value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div>
-          <label className="label" htmlFor="program">Your role at RGCB</label>
+          <label className="label" htmlFor="program">What did you do at RGCB?</label>
           <select id="program" name="program" required className="input" value={program} onChange={(e) => setProgram(e.target.value)}>
             <option value="" disabled>Select…</option>
-            {Object.entries(PROGRAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {PICKABLE_ROLES.map((g) => (
+              <optgroup key={g.key} label={g.label}>
+                {g.roles.map((r) => <option key={r} value={r}>{r === "faculty" ? "Scientist (current or former)" : PROGRAMS[r]}</option>)}
+              </optgroup>
+            ))}
+            <optgroup label="Something else">
+              <option value="other">My role isn&apos;t listed (tell us in Comments)</option>
+            </optgroup>
           </select>
+          {program && <p className="mt-1 text-xs text-stone-500">Had more than one role over the years? Choose your main one: you can add the others to your profile after you join.</p>}
         </div>
+        {(home !== "unit" || !program) && (
+          <div>
+            <label className="label" htmlFor="division">Research division <span className="font-normal text-stone-400">(optional)</span></label>
+            <input id="division" name="division" maxLength={120} className="input" defaultValue={previous?.division ?? ""}
+              placeholder="e.g. Cancer Research, Neurobiology" />
+          </div>
+        )}
         <div>
-          <label className="label" htmlFor="division">Research division</label>
-          <input id="division" name="division" maxLength={120} className="input" defaultValue={previous?.division ?? ""}
-            placeholder="e.g. Cancer Research, Neurobiology" />
-        </div>
-        <div>
-          <label className="label" htmlFor="batch_year">Year you joined</label>
+          <label className="label" htmlFor="batch_year">{home === "class" ? "Year you joined (your class)" : "Year you joined"}</label>
           <input id="batch_year" name="batch_year" type="number" min={1990} max={2100} required className="input"
-            defaultValue={previous?.batch_year ?? ""} />
+            defaultValue={previous?.batch_year ?? ""} onChange={(e) => setJoined(Number(e.target.value) || null)} />
         </div>
         <div>
           <label className="label" htmlFor="end_year">Year you left <span className="font-normal text-stone-400">(blank if still there)</span></label>
@@ -58,20 +74,40 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
             <PiPicker key="self" mode="self" scientists={scientists} label="Which RGCB scientist are you?"
               defaultId={previous?.scientist_id} />
             <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-              Faculty accounts can approve their own students, so moderators verify every faculty application
-              personally. Member endorsements help, but they don&apos;t approve a faculty application on their own.
+              Scientist accounts can approve their own students, so moderators verify every scientist application
+              personally. Member endorsements help, but they don&apos;t approve a scientist application on their own.
             </p>
           </div>
         ) : (
           <div className="sm:col-span-2">
-            <PiPicker key="pi" scientists={scientists} label="Your PI / Lab"
-              defaultId={previous?.scientist_id} defaultName={previous?.pi_name} />
-            <p className="mt-1 text-xs text-stone-500">
-              All current and former RGCB scientists are listed. ✓ means they&apos;re on ReConnect and can approve you directly.
-            </p>
+            {home === "lab_or_unit" && (
+              <fieldset className="mb-3">
+                <legend className="label">Where did you work?</legend>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  <label className="flex items-center gap-2"><input type="radio" checked={where === "lab"} onChange={() => setWhere("lab")} /> In a lab</label>
+                  <label className="flex items-center gap-2"><input type="radio" checked={where === "unit"} onChange={() => setWhere("unit")} /> In a department, facility or section</label>
+                </div>
+              </fieldset>
+            )}
+            {!program ? null : (home === "unit" || (home === "lab_or_unit" && where === "unit")) ? (
+              <UnitPicker key="unit" units={units} year={joined} label={home === "unit" ? "Where did you work?" : "Department, facility or section"}
+                defaultId={previous?.unit_id} defaultText={previous?.unit_text} required={program !== "other"}
+                hint="Colleagues from the same place can vouch for you. Names change over time: use the one you knew." />
+            ) : (
+              <>
+                <PiPicker key="pi" scientists={scientists}
+                  label={home === "class" ? "Lab for your project or dissertation (optional)" : "Your lab (PI)"}
+                  defaultId={previous?.scientist_id} defaultName={previous?.pi_name} />
+                <p className="mt-1 text-xs text-stone-500">
+                  {home === "class"
+                    ? "Your class is your home here: classmates from your year can vouch for you, and so can any faculty member who taught you."
+                    : <>All current and former RGCB scientists are listed. ✓ means they&apos;re on ReConnect and can approve you directly.</>}
+                </p>
+              </>
+            )}
             <label className="mt-3 flex items-start gap-2 text-sm">
               <input type="checkbox" checked={alsoGuide} onChange={(e) => setAlsoGuide(e.target.checked)} className="mt-1" />
-              <span>I later became a scientist / guide at RGCB myself <span className="text-stone-500">(you stay in your PI&apos;s lab family and also head your own lab)</span></span>
+              <span>I later became a scientist / guide at RGCB myself <span className="text-stone-500">(you keep this role on your profile and also head your own lab)</span></span>
             </label>
             {alsoGuide && (
               <div className="mt-2 rounded-md bg-stone-50 p-3">
@@ -102,9 +138,9 @@ export function JoinForm({ email, defaultName, previous, scientists, adminSetup 
           WhatsApp group); after you join you choose whether members can see them.
         </p>
         <div className="sm:col-span-2">
-          <label className="label" htmlFor="vouchers">Labmates or batchmates <span className="font-normal text-stone-400">(optional)</span></label>
+          <label className="label" htmlFor="vouchers">People who knew you there <span className="font-normal text-stone-400">(optional)</span></label>
           <input id="vouchers" name="vouchers" maxLength={500} className="input" defaultValue={previous?.vouchers ?? ""}
-            placeholder="e.g. Anjali R. (PhD 2014), Rahul M. (MSc 2016)" />
+            placeholder="Classmates, labmates or colleagues, e.g. Anjali R. (PhD 2014), Rahul M. (Accounts)" />
         </div>
         <div className="sm:col-span-2">
           <label className="label" htmlFor="evidence">Comments <span className="font-normal text-stone-400">(optional)</span></label>
